@@ -732,6 +732,56 @@ overlume::CameraPose camera(double u) {
     return p;
 }
 
+// ---- hero theme dressing ------------------------------------------------------------------------
+// Both themes get the same hero-only treatment, tuned per palette: opaque, saturated object tints,
+// an emphasised behavior ribbon and a distance fade into the sky. Returns the shipped YAML with the
+// overrides applied; each override whose text is missing from the shipped file is appended to
+// *missing (one per line), since a palette edit silently drops it otherwise.
+constexpr const char* kHeroThemes[] = {"dark_adas", "light_clay"};
+std::string heroTheme(const std::string& root, const std::string& nm, std::string* missing) {
+    std::ifstream in(root + "/assets/themes/" + nm + ".yaml");
+    std::stringstream ss;
+    ss << in.rdbuf();
+    std::string y = ss.str();
+    auto sub = [&](const std::string& from, const std::string& to) {
+        const size_t p = y.find(from);
+        if (p != std::string::npos)
+            y.replace(p, from.size(), to);
+        else
+            *missing += nm + ": " + from + "\n";
+    };
+    // Fog colours are calibrated (by probing a dense-fog render) so a fully fogged pixel equals the
+    // clear/sky colour: the renderer scales the fog colour by the IBL intensity.
+    if (nm == "light_clay") {
+        sub("objects: { opacity: 0.45 }", "objects: { opacity: 1.0 }");
+        // A light scene needs far less fog than dark's: at 0.035 the pale sky washes out the
+        // whole frame, at 0.003 only the far end of the road hazes.
+        sub("  fog:         [0.950, 1.350, 2.700]", "  fog:         [0.380, 0.540, 1.080]");
+        sub("fog: { density: 0.00015 }", "fog: { density: 0.003 }");
+        // The cobalt glow adds saturation on a light ground instead of washing the ribbon out.
+        sub("emissive: { ribbon_strength: 0.0 }", "emissive: { ribbon_strength: 0.35 }");
+        sub("opacity: 0.85, fade_start_m", "opacity: 0.8, fade_start_m");
+        // Same hues as the shipped tints, lifted to full chroma; cars stay clear of the cobalt
+        // ribbon by sitting lighter and more azure.
+        sub("car: [0.079, 0.120, 0.284]", "car: [0.02, 0.26, 0.71]");
+        sub("truck_van: [0.084, 0.087, 0.348]", "truck_van: [0.20, 0.09, 0.58]");
+        sub("pedestrian: [0.599, 0.060, 0.069]", "pedestrian: [0.77, 0.05, 0.13]");
+        sub("cyclist: [0.473, 0.119, 0.000]", "cyclist: [0.90, 0.44, 0.01]");
+        return y;
+    }
+    sub("objects: { opacity: 0.25 }", "objects: { opacity: 1.0 }");
+    // Distance fade: far road / ground dissolve into the sky instead of ending at the ground's rim.
+    sub("fog:         [0.028, 0.036, 0.085]", "fog:         [0.018, 0.022, 0.053]");
+    sub("fog: { density: 0.010 }", "fog: { density: 0.035 }");
+    sub("emissive: { ribbon_strength: 0.0 }", "emissive: { ribbon_strength: 0.6 }");
+    sub("car: [0.187, 0.295, 0.511]", "car: [0.10, 0.45, 1.00]");
+    sub("truck_van: [0.28, 0.32, 0.55]", "truck_van: [0.60, 0.25, 0.95]");
+    sub("pedestrian: [0.85, 0.25, 0.25]", "pedestrian: [1.00, 0.20, 0.30]");
+    sub("cyclist: [0.80, 0.50, 0.15]", "cyclist: [1.00, 0.75, 0.05]");
+    sub("opacity: 0.75, fade_start_m", "opacity: 0.45, fade_start_m");
+    return y;
+}
+
 // ---- --check: debug self-check of the choreography and framing ---------------------------------
 struct Rect {
     double cx, cy, c, s, hl, hw;
@@ -968,6 +1018,25 @@ int selfCheck(const Args& a) {
         err = "stopped actor front closer than 2.5 m to the crosswalk edge (" +
               std::to_string(stopClear) + " m)";
     if (kerbWait < 2.0) err = "pedestrian kerb wait under 2 s";
+    {  // hero theme dressing: every override matches its shipped YAML and the result parses
+        namespace fs = std::filesystem;
+        const fs::path dir = fs::temp_directory_path() /
+                             ("overlume_hero_check_" + std::to_string(std::random_device{}()));
+        fs::create_directories(dir);
+        for (const char* nm : kHeroThemes) {
+            std::string missing;
+            const std::string y = heroTheme(a.root, nm, &missing);
+            std::ofstream(dir / (std::string(nm) + ".yaml")) << y;
+            if (!missing.empty())
+                err = "theme override not found in " + missing;
+            else if (y.find("objects: { opacity: 1.0 }") == std::string::npos)
+                err = std::string(nm) + " hero theme keeps translucent objects";
+            else if (!overlume::theme_parses(dir.string().c_str(), nm))
+                err = std::string(nm) + " hero theme does not parse";
+        }
+        fs::remove_all(dir);
+        std::printf("render_hero --check: hero overrides checked for dark_adas, light_clay\n");
+    }
     if (!err.empty()) {
         std::fprintf(stderr, "render_hero --check FAIL: %s\n", err.c_str());
         return 1;
@@ -991,45 +1060,17 @@ int main(int argc, char** argv) {
     const int period = a.frames;
     const double periodSec = static_cast<double>(period) / a.fps;
 
-    // The hero renders with its own theme dir: dark_adas is copied with hero-only
-    // overrides (opaque, saturated object tints, thinner ribbon, distance fog);
-    // light_clay is copied verbatim so the light hold shows the shipped palette.
-    // The shipped YAMLs under assets/themes are never modified.
+    // The hero renders with its own theme dir of hero-dressed copies; the shipped YAMLs under
+    // assets/themes are never modified.
     namespace fs = std::filesystem;
     const fs::path heroThemes = fs::temp_directory_path() /
                                 ("overlume_hero_themes_" + std::to_string(std::random_device{}()));
     fs::create_directories(heroThemes);
-    for (const char* nm : {"dark_adas", "light_clay"}) {
-        std::ifstream in(a.root + "/assets/themes/" + nm + ".yaml");
-        std::stringstream ss;
-        ss << in.rdbuf();
-        std::string y = ss.str();
-        auto sub = [&](const std::string& from, const std::string& to) {
-            const size_t p = y.find(from);
-            if (p != std::string::npos)
-                y.replace(p, from.size(), to);
-            else
-                std::fprintf(stderr, "render_hero: theme override not found in %s: %s\n", nm,
-                             from.c_str());
-        };
-        const bool light = std::string(nm) == "light_clay";
-        if (light) {  // the light hold shows the shipped light_clay palette exactly as it ships
-            std::ofstream(heroThemes / (std::string(nm) + ".yaml")) << y;
-            continue;
-        }
-        sub("objects: { opacity: 0.25 }", "objects: { opacity: 1.0 }");
-        // Distance fade: far road / ground dissolve into the sky instead of ending at the ground's
-        // rim. Fog colour is calibrated (by probing a dense-fog render) so a fully fogged pixel
-        // equals the clear/sky colour: the renderer scales the fog colour by the IBL intensity.
-        sub("fog:         [0.028, 0.036, 0.085]", "fog:         [0.018, 0.022, 0.053]");
-        sub("fog: { density: 0.010 }", "fog: { density: 0.035 }");
-        sub("emissive: { ribbon_strength: 0.0 }", "emissive: { ribbon_strength: 0.6 }");
-        sub("car: [0.180, 0.210, 0.320]", "car: [0.10, 0.45, 1.00]");
-        sub("truck_van: [0.28, 0.32, 0.55]", "truck_van: [0.60, 0.25, 0.95]");
-        sub("pedestrian: [0.85, 0.25, 0.25]", "pedestrian: [1.00, 0.20, 0.30]");
-        sub("cyclist: [0.80, 0.50, 0.15]", "cyclist: [1.00, 0.75, 0.05]");
-        sub("opacity: 0.75, fade_start_m", "opacity: 0.45, fade_start_m");
-        std::ofstream(heroThemes / (std::string(nm) + ".yaml")) << y;
+    for (const char* nm : kHeroThemes) {
+        std::string missing;
+        std::ofstream(heroThemes / (std::string(nm) + ".yaml")) << heroTheme(a.root, nm, &missing);
+        if (!missing.empty())
+            std::fprintf(stderr, "render_hero: theme override not found in %s", missing.c_str());
     }
     const std::string themes = heroThemes.string();
     const std::string models = a.root + "/assets/models";

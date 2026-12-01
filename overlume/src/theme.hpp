@@ -120,6 +120,13 @@ struct Theme {
         float opacity = 1.0f;
     } objects;
 
+    // Alert fill opacity by severity (info, warning, critical). A fill blends toward a light
+    // ground far more than toward a dark one, so a light theme needs larger values for the same
+    // perceived strength.
+    struct Alerts {
+        std::array<float, 3> opacity{0.18f, 0.35f, 0.45f};
+    } alerts;
+
     struct OgmRamp {
         static constexpr size_t kEntries = 101;
         std::array<Float3, kEntries> color{};

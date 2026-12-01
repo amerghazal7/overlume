@@ -120,7 +120,8 @@ void update_alert_polygons(VisualRenderer& r, const SceneGraph& s) {
 
         const auto staleness = static_cast<float>(detail::SceneBuffer::staleness_alpha(
             s.sim_time_sec, poly.last_update_sec, kStaleFadeStartSec, kStaleFadeTimeoutSec));
-        const float alpha = kAlertSeverityAlpha[slot.severity] * staleness;
+        const float opacity = r.active_theme.alerts.opacity[slot.severity];
+        const float alpha = opacity * staleness;
 
         if (staleness >= 1.0f) {
             if (slot.fadeInstance != nullptr) {
@@ -128,7 +129,7 @@ void update_alert_polygons(VisualRenderer& r, const SceneGraph& s) {
                 r.engine->destroy(slot.fadeInstance);
                 slot.fadeInstance = nullptr;
             }
-            slot.fadeAlpha = kAlertSeverityAlpha[slot.severity];
+            slot.fadeAlpha = opacity;
         } else {
             if (slot.fadeInstance == nullptr) {
                 slot.fadeInstance = r.clayTranslucentMaterial->createInstance();

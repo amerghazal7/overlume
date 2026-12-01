@@ -130,6 +130,15 @@ Theme parse(const YAML::Node& root) {
     t.objects.opacity = std::clamp(
         (objects && objects["opacity"]) ? objects["opacity"].as<float>() : 1.0f, 0.0f, 1.0f);
 
+    const YAML::Node alerts = root["alerts"];
+    if (alerts && alerts["opacity"]) {
+        const Float3 o = to_float3(alerts["opacity"]);
+        const float v[3] = {o.r, o.g, o.b};
+        for (size_t i = 0; i < 3; ++i) {
+            if (std::isfinite(v[i])) t.alerts.opacity[i] = std::clamp(v[i], 0.0f, 1.0f);
+        }
+    }
+
     const auto parse_ramp = [&](const char* layer) {
         const YAML::Node node = root["ogm"] ? root["ogm"][layer] : YAML::Node();
         std::vector<OgmRampStop> stops;
@@ -271,14 +280,14 @@ const Theme& kFallbackTheme() {
         t.palette.ribbon_glow = {0.12f, 0.55f, 0.42f};
         t.palette.ego = {0.82f, 0.80f, 0.76f};
         t.palette.ribbon_global = {0.22f, 0.30f, 0.42f};
-        t.palette.ribbon_local = {0.55f, 0.42f, 0.22f};
+        t.palette.ribbon_local = {0.777f, 0.467f, 0.108f};
         t.palette.road = {0.034f, 0.042f, 0.078f};
         t.palette.lane_centerline = {0.238f, 0.244f, 0.279f};
         t.palette.lane_boundary = {0.85f, 0.85f, 0.88f};
         t.palette.crosswalk = {0.42f, 0.36f, 0.22f};
         t.palette.road_edge = {0.720f, 0.520f, 0.090f};
         t.palette.building = {0.130f, 0.135f, 0.180f};
-        t.palette.object_tints.car = {0.180f, 0.210f, 0.320f};
+        t.palette.object_tints.car = {0.187f, 0.295f, 0.511f};
         t.palette.object_tints.truck_van = {0.28f, 0.32f, 0.55f};
         t.palette.object_tints.bus = {0.75f, 0.55f, 0.20f};
         t.palette.object_tints.pedestrian = {0.85f, 0.25f, 0.25f};

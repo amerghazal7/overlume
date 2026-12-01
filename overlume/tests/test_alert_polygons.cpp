@@ -168,3 +168,36 @@ TEST(Alerts, MaterialIsThemedOnFirstDataWithNoTransition) {
     EXPECT_NEAR(crit.b, theme->palette.alert.critical.b, 1e-4);
     overlume::destroy_renderer(r);
 }
+
+TEST(Alerts, FillOpacityFollowsTheThemePerSeverity) {
+    const auto theme = overlume::detail::load_theme(kThemeDir, "light_clay");
+    ASSERT_TRUE(theme.has_value());
+
+    overlume::RenderConfig cfg{320, 240, 1, kThemeDir, "light_clay"};
+    auto* r = overlume::create_renderer(cfg);
+    if (!r) GTEST_SKIP() << "no GPU/EGL";
+
+    const overlume::Vec3 pts[] = {{0, 0, 0}, {2, 0, 0}, {2, 2, 0}, {0, 2, 0}};
+    overlume::AlertPolygon polys[3]{};
+    for (int i = 0; i < 3; ++i) {
+        polys[i].points = pts;
+        polys[i].point_count = 4;
+        polys[i].severity = static_cast<uint8_t>(i);
+        polys[i].last_update_sec = 10.0;
+    }
+    overlume::SceneGraph s{};
+    s.sim_time_sec = 10.0;
+    s.alerts = polys;
+    s.alert_count = 3;
+    overlume::set_scene(r, s);
+    render_once(r, {{1, -8, 6}, {1, 1, 0}, 60.0});
+
+    const float darkDefaults[3] = {0.18f, 0.35f, 0.45f};
+    for (size_t i = 0; i < 3; ++i) {
+        const auto info = overlume::testing::alert_slot_material_info(r, i);
+        EXPECT_NEAR(info.alpha, theme->alerts.opacity[i], 1e-6) << "severity " << i;
+        EXPECT_GT(info.alpha, darkDefaults[i])
+            << "light_clay raises severity " << i << " above the dark fill opacity";
+    }
+    overlume::destroy_renderer(r);
+}

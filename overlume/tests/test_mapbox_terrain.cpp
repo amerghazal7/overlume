@@ -1427,7 +1427,7 @@ void synthetic_hill(const char* theme, const char* golden_png, const char* actua
     std::cout << "[terrain_golden] " << theme << " ssim " << ssim << "\n";
     EXPECT_GT(ssim, overlume::testing::kSsimMin);
 
-    // light_clay only (its fog is 40 times thinner than dark_adas's): the SSIM need not notice
+    // light_clay only (its fog is over 60 times thinner than dark_adas's): the SSIM need not notice
     // mirrored imagery on a dim hill or a block buried in it, so four probes pin them.
     if (probe_colours) {
         ASSERT_TRUE(overlume::render_frame(r, pose, {frame.data(), e2e::kWidth, e2e::kHeight}));

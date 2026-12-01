@@ -148,6 +148,9 @@ Theme blend(const Theme& a, const Theme& b, float t) {
     }
 
     out.objects.opacity = lerpf(a.objects.opacity, b.objects.opacity, w);
+    for (size_t i = 0; i < out.alerts.opacity.size(); ++i) {
+        out.alerts.opacity[i] = lerpf(a.alerts.opacity[i], b.alerts.opacity[i], w);
+    }
     const auto blend_ramp = [w](const Theme::OgmRamp& ra, const Theme::OgmRamp& rb) {
         Theme::OgmRamp o;
         for (size_t i = 0; i < Theme::OgmRamp::kEntries; ++i) {

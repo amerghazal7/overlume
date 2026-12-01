@@ -287,7 +287,9 @@ TEST(ThemeObjects, ShippedThemesAuthorOpacityExplicitly) {
     ASSERT_TRUE(dark.has_value());
     ASSERT_TRUE(light.has_value());
     EXPECT_NEAR(dark->objects.opacity, 0.25f, 1e-4f);
-    EXPECT_NEAR(light->objects.opacity, 0.25f, 1e-4f);
+    // A translucent body blends toward its ground; a light ground swamps a 0.25 fill, so
+    // light_clay needs about 0.45 for the contrast dark_adas gets at 0.25.
+    EXPECT_NEAR(light->objects.opacity, 0.45f, 1e-4f);
 }
 
 TEST(ThemeObjects, OpacityLerpsLinearlyAcrossTransition) {
@@ -309,6 +311,37 @@ TEST(ThemeObjects, OpacityOutOfRangeClampsToUnitInterval) {
     ASSERT_TRUE(theme.has_value());
     EXPECT_FLOAT_EQ(theme->objects.opacity, 1.0f)
         << "objects.opacity 1.5 must clamp to 1.0, not suppress the staleness fade";
+}
+
+TEST(ThemeAlerts, OpacityDefaultsParsesClampsAndRisesOnTheLightTheme) {
+    const std::string fixtureDir = std::string(OVERLUME_TEST_DATA_DIR) + "/tests/fixtures/themes";
+    const auto bare = overlume::detail::load_theme(fixtureDir, "sun_dir_a");
+    const auto dark = overlume::detail::load_theme(kThemeDir, "dark_adas");
+    const auto light = overlume::detail::load_theme(kThemeDir, "light_clay");
+    ASSERT_TRUE(bare.has_value());
+    ASSERT_TRUE(dark.has_value());
+    ASSERT_TRUE(light.has_value());
+    const float defaults[3] = {0.18f, 0.35f, 0.45f};
+    for (size_t i = 0; i < 3; ++i) {
+        EXPECT_FLOAT_EQ(bare->alerts.opacity[i], defaults[i]) << "no alerts: block, severity " << i;
+        EXPECT_FLOAT_EQ(dark->alerts.opacity[i], defaults[i]) << "dark_adas keeps the defaults";
+        EXPECT_GT(light->alerts.opacity[i], defaults[i])
+            << "light_clay needs stronger fills on its light ground, severity " << i;
+    }
+
+    // Explicit values parse; out-of-range clamps; a non-finite entry keeps its default.
+    std::ifstream in(std::string(kThemeDir) + "/dark_adas.yaml");
+    std::stringstream text;
+    text << in.rdbuf();
+    const std::string dir = std::string(OVERLUME_TMP_DIR) + "/overlume_theme_alert_opacity";
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir + "/explicit.yaml")
+        << text.str() << "alerts: { opacity: [0.2, 1.5, .nan] }\n";
+    const auto explicitOpacity = overlume::detail::load_theme(dir, "explicit");
+    ASSERT_TRUE(explicitOpacity.has_value());
+    EXPECT_FLOAT_EQ(explicitOpacity->alerts.opacity[0], 0.2f);
+    EXPECT_FLOAT_EQ(explicitOpacity->alerts.opacity[1], 1.0f);
+    EXPECT_FLOAT_EQ(explicitOpacity->alerts.opacity[2], 0.45f);
 }
 
 TEST(ThemePalette, RoadLaneCenterlineLaneBoundaryCrosswalkFallBackWhenMissingFromYaml) {
@@ -834,8 +867,8 @@ TEST(ThemeHeightGrid, ShippedThemesAuthorTheSpecRampAndTokens) {
     ASSERT_TRUE(light.has_value());
     EXPECT_NEAR(dark->height_grid.ramp[4].color.r, 0.35f, 1e-4f);
     EXPECT_NEAR(dark->height_grid.ramp[0].color.b, 0.40f, 1e-4f);
-    EXPECT_NEAR(light->height_grid.ramp[4].color.r, 0.42f, 1e-4f);
-    EXPECT_NEAR(light->height_grid.ramp[0].color.b, 0.52f, 1e-4f);
+    EXPECT_NEAR(light->height_grid.ramp[4].color.r, 0.426f, 1e-4f);
+    EXPECT_NEAR(light->height_grid.ramp[0].color.b, 0.533f, 1e-4f);
 }
 
 TEST(ThemeHeightGrid, AbsentBlockFallsBackToGroundToWarningRamp) {
