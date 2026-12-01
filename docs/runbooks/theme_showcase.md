@@ -184,12 +184,13 @@ ogm:
 - `smoothing` (bool, default `true`) reconstructs the grid with a cubic B-spline in the
   material, so a coarse grid reads as a continuous surface instead of hard squares; a single
   occupied cell stays fully visible. `smoothing: false` restores the nearest-cell look exactly.
+  The token sits next to the layers: `ogm: { smoothing: false, dynamic: ... }`.
   The soft threshold that keeps lone cells visible also dilates occupied areas by about a
   quarter cell: a block's border is fully opaque at its true edge and fades out over the next
   half cell, a single free cell inside an occupied area is filled in, and a one-cell-wide free
   corridor renders about 78% opaque. This is conservative for obstacles; on very coarse grids
   where free gaps matter, set `smoothing: false`. The grid quad still spans exactly the grid
-  extent, so occupied border cells end in a straight cut as with nearest sampling. It sits next to the layers: `ogm: { smoothing: false, dynamic: ... }`.
+  extent, so occupied border cells end in a straight cut as with nearest sampling.
 - A theme without the block gets the pre-ramp look: ground → `alert.warning`.
 - Pick ramps that contrast with the theme's ground: lighter than the ground
   on `dark_adas`, darker on `light_clay`, and at least 0.25 Oklab away from it

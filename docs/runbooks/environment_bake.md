@@ -17,7 +17,8 @@ bottom.
    API is primary**; `--cache FILE` is a read-through cache (read if present,
    else fetch live and write) — this is what makes `--selfcheck` network-free.
 2. Project every footprint vertex from WGS84 into the map frame using the
-   *same* equirectangular math as the node's own `geo_anchor.cpp` `WgsToMap`
+   *same* equirectangular math as the library's `WgsToMap`
+   (node-side wiring lives in the downstream integration repository)
    — a second, independent Python port, pinned against a committed
    cross-language fixture (`tests/fixtures/geo_anchor_cpp_pin_0.json`).
 3. Extrude each footprint to a height (`height` tag → `building:levels` tag ×

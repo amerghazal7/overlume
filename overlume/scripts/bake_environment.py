@@ -92,7 +92,8 @@ def local_enu_to_wgs(anchor: GeoAnchor, east: float, north: float) -> Tuple[floa
 def wgs_to_map(anchor: GeoAnchor, lat_deg: float, lon_deg: float, alt_m: float = 0.0) -> Tuple[float, float, float]:
     """Full WGS84 -> map-frame conversion (ENU + heading rotation). Pinned
     against the C++ WgsToMap's own output for the same anchor and 4 probe
-    offsets test_geo_anchor.cpp uses -- see tests/fixtures/geo_anchor_cpp_pin_0.json
+    offsets the pin fixture records (node-side wiring lives in the downstream
+    integration repository) -- see tests/fixtures/geo_anchor_cpp_pin_0.json
     and _selfcheck_cross_language_pin()."""
     east, north = wgs_to_local_enu(anchor, lat_deg, lon_deg)
     h = anchor.heading_rad

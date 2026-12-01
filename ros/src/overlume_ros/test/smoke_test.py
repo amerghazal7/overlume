@@ -96,6 +96,9 @@ def test_each_input_changes_the_frame():
         deadline = time.time() + 60
         while time.time() < deadline and not frames and proc.poll() is None:
             rclpy.spin_once(node, timeout_sec=0.2)
+            log.seek(0)
+            if "no renderer" in log.read():
+                pytest.skip("no GPU/EGL")
         log.seek(0)
         if "no renderer" in log.read():
             pytest.skip("no GPU/EGL")
@@ -105,7 +108,8 @@ def test_each_input_changes_the_frame():
         assert tf_only, "no frame with TF only"
 
         # The grid is published once, with default QoS: it must arrive and stay on screen.
-        while grid_pub.get_subscription_count() == 0 and time.time() < deadline:
+        grid_deadline = time.time() + 30
+        while grid_pub.get_subscription_count() == 0 and time.time() < grid_deadline:
             rclpy.spin_once(node, timeout_sec=0.1)
         grid_pub.publish(grid)
         with_grid = _grab(*args, with_cloud=False, seconds=3.0)

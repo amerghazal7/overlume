@@ -142,6 +142,22 @@ if [[ "${NODE_STAGE_OK}" == "1" ]]; then
             echo "FAIL  example node: smoke_test did not run (summary '${NODE_SUMMARY:-none}')"
             NODE_RC=1
         fi
+        # The subshell unset both tokens, so no file its colcon runs wrote may hold either value (the
+        # caller's values are only piped to grep through a file-less -F pattern; files are counted,
+        # nothing is shown).
+        NODE_TOKEN_FILES=0
+        for name in MAPBOX_TOKEN CESIUM_ION_TOKEN; do
+            [[ -n "${!name:-}" ]] || continue
+            n="$({ grep -rlF -f <(printf '%s' "${!name}" | tr -d '[:space:]') \
+                "${NODE_BUILD}" "${NODE_INSTALL}" "${NODE_COLCON_LOG}" 2>/dev/null || true; } | wc -l)"
+            NODE_TOKEN_FILES=$((NODE_TOKEN_FILES + n))
+        done
+        if (( NODE_TOKEN_FILES > 0 )); then
+            echo "FAIL  example node: colcon wrote a token value into ${NODE_TOKEN_FILES} file(s) under the gate's build/install/log dirs"
+            NODE_RC=1
+        else
+            echo "PASS  example node: no token value in the gate's colcon build/install/log dirs"
+        fi
         # The node must compile against the staged prefix, never the checkout's headers.
         if grep -q "${REPO_ROOT}/overlume/" "${NODE_BUILD}/overlume_ros/CMakeFiles/overlume_node.dir/flags.make"; then
             echo "FAIL  example node: compiled against the checkout's overlume/ tree"

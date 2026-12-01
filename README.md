@@ -116,7 +116,7 @@ These are golden frames from the test suite: the library renders them headlessly
 | Tracked objects | CAR, TRUCK_VAN, BUS, PEDESTRIAN, CYCLIST and UNKNOWN, each with a predicted path, a label and a staleness fade. CC0 models ship for car, truck/van and pedestrian; the other classes use a clay box |
 | Path ribbons | BEHAVIOR, GLOBAL and LOCAL roles, with opacity and metre-based fade |
 | HD-map elements | Centerlines, boundaries, crosswalks, stop lines, junctions, road edges and road surface |
-| Occupancy grids | Per-layer colour ramps (`ogm.dynamic`, `ogm.geometric`) with yaw |
+| Occupancy grids | Per-layer colour ramps (`ogm.dynamic`, `ogm.geometric`) with yaw, smooth reconstruction (`ogm.smoothing`) |
 | Alert polygons | Info, warning and critical severities, coloured by the theme |
 | Generic markers | CUBE, SPHERE, CYLINDER, ARROW, LINE_STRIP, LINE_LIST, POINTS, TEXT, TRIANGLE_LIST and MESH (parity with RViz markers) |
 | Point clouds | Per-point RGBA. An integration can colourise lidar from the cameras |

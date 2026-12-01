@@ -49,13 +49,8 @@ Three supported paths:
 Record whichever `<assetId>` this deployment ends up using — it is the value
 the node's `source_uri` param takes (`ion://<assetId>`, VM-063).
 
-**Path B + the vcam GUI's "clipped" preset (VM-096):** the GUI/WS bridge's
-Environment Tiles source select offers "clipped" as a one-click switch to
-THIS deployment's own Path B asset, but it never guesses or fabricates an
-id — set `environment_own_asset_uri` (`config/default_params.yaml`) to
-`ion://<assetId>` with the id recorded above once this deployment has
-uploaded one. Until then, "" (the shipped default) means "no own asset
-yet" and the GUI greys that option out with a tooltip pointing back here.
+Node-side wiring (GUI presets, the own-asset URI parameter) lives in the downstream
+integration repository.
 
 ## 3. The env var contract
 
@@ -154,15 +149,9 @@ z-correction both), on the assumption the anchor sits exactly on the
 ellipsoid — true in simulation (CARLA) but not on the real robot, where the
 Fixposition NavSatFix altitude at the anchor is ~1.7 m: Google's streamed
 ground rendered ~1.7 m above the road and buried it. Fixed by sampling the
-real height instead of assuming zero: the integrating node's geo-anchor solver now also accumulates `NavSatFix::altitude` (skipping
-NaN samples) and sets `GeoAnchor::origin_height_m` to their mean. Two node
-params tune it — `geo_datum_height_m` (default NaN = use the sampled mean;
-finite overrides it, including under the `geo_datum_lat_deg`/`lon_deg`/
-`heading_deg` override, which never samples NavSatFix) and
-`geo_anchor_height_offset_m` (default 0.0, always added on top — the trim
-knob for a receiver mounted above the `base_link` plane: its altitude then
-reads h m too high, so enter `-h`). Both are logged in
-the node's `geo-anchor solved` line's `--anchor-height` field.
+real height instead of assuming zero: the node-side geo-anchor solver now also accumulates `NavSatFix::altitude` (skipping
+NaN samples) and sets `GeoAnchor::origin_height_m` to their mean. Node-side wiring of the
+anchor datum and height trim lives in the downstream integration repository.
 `bake_environment.py`'s own `wgs_to_map(..., alt_m=0.0)` is unaffected — the
 baked layer and the flattened robot both live on their own, separate flat
 plane at z=0.

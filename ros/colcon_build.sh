@@ -14,6 +14,8 @@ source /opt/ros/humble/setup.bash
 set -u
 # colcon snapshots its whole environment into ros/build and ros/log; the build needs neither token.
 unset MAPBOX_TOKEN CESIUM_ION_TOKEN
+# A user-level pytest plugin that does not match the system pytest breaks ament's pytest probe.
+export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:--p no:anyio}"
 
 cd "${SCRIPT_DIR}"
 colcon build \
