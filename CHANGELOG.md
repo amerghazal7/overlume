@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Occupancy grids render smooth at any input resolution: the ground-grid material reconstructs the ramp-mapped colours with a cubic B-spline (4x4 cells, 16 occupancy fetches plus at most 16 ramp fetches per pixel, premultiplied so free and unknown cells fade out instead of bleeding colour) and sharpens coverage with a soft threshold so a lone occupied cell stays fully visible. No public header change (`kSceneVersion` unchanged). New theme token `ogm.smoothing` (default `true`; `false` restores the nearest-cell look). Fine grids drift by under 0.3% of pixels against the existing goldens (`ogm_offroad_light_clay` and the three `height_grid_terrain_*`, all still passing); candidates are listed for promotion.
+
 ### Changed
 
 - **Breaking for users of the old ROS node.** The full ROS 2 node (`ros/src/overlume_ros` with its adapters, profiles, vcam services and tests), the rig and replay tooling (`tools/validate_visual_mode.sh`, `vcam_gui.py`, `vcam_ws_bridge.py`, the flicker, probe and perf-gate scripts) and their runbooks left this repository for a downstream integration repository; they are not part of any release from here on. Params profiles and `tools/check_node_system_overlume.sh` went with them.

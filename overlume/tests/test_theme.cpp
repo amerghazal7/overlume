@@ -727,6 +727,22 @@ TEST(ThemeOgmRamp, ThemesWithoutAnOgmBlockKeepTheGroundToWarningMix) {
     }
 }
 
+TEST(ThemeOgmRamp, SmoothingDefaultsOnAndTheTokenTurnsItOff) {
+    const std::string fixtureDir = std::string(OVERLUME_TEST_DATA_DIR) + "/tests/fixtures/themes";
+    for (const char* name : {"dark_adas", "light_clay"}) {
+        const auto t = overlume::detail::load_theme(kThemeDir, name);
+        ASSERT_TRUE(t.has_value()) << name;
+        EXPECT_TRUE(t->ogm.smoothing) << name;
+    }
+    EXPECT_TRUE(overlume::detail::load_theme(fixtureDir, "ogm_ramp")->ogm.smoothing);
+    EXPECT_FALSE(overlume::detail::load_theme(fixtureDir, "ogm_nearest")->ogm.smoothing);
+    EXPECT_TRUE(overlume::detail::kFallbackTheme().ogm.smoothing);
+    const auto on = *overlume::detail::load_theme(fixtureDir, "ogm_ramp");
+    const auto off = *overlume::detail::load_theme(fixtureDir, "ogm_nearest");
+    EXPECT_FALSE(overlume::detail::blend(on, off, 0.9f).ogm.smoothing);
+    EXPECT_TRUE(overlume::detail::blend(on, off, 0.1f).ogm.smoothing);
+}
+
 TEST(ThemeOgmRamp, ShippedThemesGiveDynamicAndGeometricDistinctRamps) {
     for (const char* name : {"dark_adas", "light_clay"}) {
         const std::optional<overlume::detail::Theme> t =

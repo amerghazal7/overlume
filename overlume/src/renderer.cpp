@@ -338,6 +338,7 @@ void push_theme_to_scene(VisualRenderer& r, const detail::Theme& theme) {
         filament::MaterialInstance* inst = r.groundGridMaterialInstance[kind];
         inst->setParameter("roughness", theme.material.roughness);
         inst->setParameter("metallic", theme.material.metallic);
+        inst->setParameter("smoothing", theme.ogm.smoothing);
         r.groundGridRamp[kind] = *ramps[kind];
         auto* texels = new std::vector<float>(detail::Theme::OgmRamp::kEntries * 4);
         for (size_t v = 0; v < detail::Theme::OgmRamp::kEntries; ++v) {

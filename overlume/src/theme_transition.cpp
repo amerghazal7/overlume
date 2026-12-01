@@ -158,6 +158,7 @@ Theme blend(const Theme& a, const Theme& b, float t) {
     };
     out.ogm.dynamic = blend_ramp(a.ogm.dynamic, b.ogm.dynamic);
     out.ogm.geometric = blend_ramp(a.ogm.geometric, b.ogm.geometric);
+    out.ogm.smoothing = w < 0.5f ? a.ogm.smoothing : b.ogm.smoothing;
     out.environment.tile_radius_m =
         lerpf(a.environment.tile_radius_m, b.environment.tile_radius_m, w);
     out.environment.terrain_color =

@@ -128,6 +128,8 @@ struct Theme {
     struct Ogm {
         OgmRamp dynamic;
         OgmRamp geometric;
+        // Smooth reconstruction of coarse grids in the material; false = nearest cells.
+        bool smoothing = true;
     } ogm;
 
     struct Environment {

@@ -149,6 +149,8 @@ Theme parse(const YAML::Node& root) {
     };
     t.ogm.dynamic = parse_ramp("dynamic");
     t.ogm.geometric = parse_ramp("geometric");
+    if (root["ogm"] && root["ogm"]["smoothing"])
+        t.ogm.smoothing = root["ogm"]["smoothing"].as<bool>();
 
     const YAML::Node heightGrid = root["height_grid"];
     if (heightGrid && heightGrid["ramp"]) {

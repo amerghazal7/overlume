@@ -9,7 +9,8 @@ material {
         { type : sampler2d, name : rampTexture },
         { type : float, name : roughness },
         { type : float, name : metallic },
-        { type : float, name : alpha }
+        { type : float, name : alpha },
+        { type : bool, name : smoothing }
     ],
     requires : [ uv0 ],
     flipUV : false,
@@ -18,9 +19,51 @@ material {
 fragment {
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
-        float v = floor(texture(materialParams_occupancyTexture, getUV0()).r * 255.0 + 0.5);
-        vec4 ramp = texture(materialParams_rampTexture, vec2((min(v, 100.0) + 0.5) / 101.0, 0.5));
-        float a = (v > 100.5 || v < 0.5) ? 0.0 : ramp.a * materialParams.alpha;
+        vec4 ramp;
+        float a;
+        if (materialParams.smoothing) {
+            // Cubic B-spline (C2) over the 4x4 cells around the pixel, applied to the ramp-mapped
+            // premultiplied colour so free / unknown cells fade out instead of bleeding ramp
+            // colours. 16 occupancy fetches + one ramp fetch per occupied cell (<= 32 total).
+            // Cells outside the texture count as transparent.
+            ivec2 size = textureSize(materialParams_occupancyTexture, 0);
+            vec2 p = getUV0() * vec2(size) - 0.5;
+            ivec2 i0 = ivec2(floor(p)) - 1;
+            vec2 f = fract(p);
+            vec2 f2 = f * f;
+            vec2 f3 = f2 * f;
+            vec2 w[4];
+            w[0] = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
+            w[1] = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+            w[2] = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
+            w[3] = f3 / 6.0;
+            vec3 premult = vec3(0.0);  // sum w * rgb * alpha
+            float alphaSum = 0.0;      // sum w * alpha
+            float cover = 0.0;         // sum w over visible cells
+            for (int j = 0; j < 4; ++j) {
+                for (int i = 0; i < 4; ++i) {
+                    ivec2 c = i0 + ivec2(i, j);
+                    if (c.x < 0 || c.y < 0 || c.x >= size.x || c.y >= size.y) continue;
+                    float v = floor(texelFetch(materialParams_occupancyTexture, c, 0).r * 255.0 + 0.5);
+                    if (v > 100.5 || v < 0.5) continue;
+                    vec4 r = texture(materialParams_rampTexture, vec2((v + 0.5) / 101.0, 0.5));
+                    if (r.a <= 0.0) continue;
+                    float k = w[i].x * w[j].y;
+                    premult += k * r.rgb * r.a;
+                    alphaSum += k * r.a;
+                    cover += k;
+                }
+            }
+            // An isolated cell peaks at (2/3)^2 = 0.44 coverage; the soft threshold lifts that
+            // to full strength while keeping the C1 falloff at region borders.
+            float sharp = smoothstep(0.18, 0.40, cover);
+            ramp = vec4(premult / max(alphaSum, 1e-6), 1.0);
+            a = (cover > 1e-6 ? alphaSum / cover : 0.0) * sharp * materialParams.alpha;
+        } else {
+            float v = floor(texture(materialParams_occupancyTexture, getUV0()).r * 255.0 + 0.5);
+            ramp = texture(materialParams_rampTexture, vec2((min(v, 100.0) + 0.5) / 101.0, 0.5));
+            a = (v > 100.5 || v < 0.5) ? 0.0 : ramp.a * materialParams.alpha;
+        }
         material.baseColor.rgb = ramp.rgb * a;
         material.roughness = materialParams.roughness;
         material.metallic = materialParams.metallic;

@@ -163,6 +163,10 @@ ogm:
   are always transparent.
 - Colours are linear RGB like every other palette entry — "dark" in linear
   terms is much lower than it looks (0.1 already reads as a dark tone).
+- `smoothing` (bool, default `true`) reconstructs the grid with a cubic B-spline in the
+  material, so a coarse grid reads as a continuous surface instead of hard squares; a single
+  occupied cell stays fully visible and the grid edge fades out. `smoothing: false` restores
+  the nearest-cell look exactly. It sits next to the layers: `ogm: { smoothing: false, dynamic: ... }`.
 - A theme without the block gets the pre-ramp look: ground → `alert.warning`.
 - Pick ramps that contrast with the theme's ground: lighter than the ground
   on `dark_adas`, darker on `light_clay`, and at least 0.25 Oklab away from it
