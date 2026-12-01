@@ -11,6 +11,7 @@
 # Public strings (e.g. the maintainer address) are listed, one fixed string per line, in the
 # UNTRACKED $(git rev-parse --git-common-dir)/info/publish-allowlist; each is removed from a
 # scanned line before the regex match.
+# Author and committer name/email of every commit are scanned too (set a public git user.email).
 # Usage: tools/check_publish_leaks.sh [RANGE]   (default origin/main..HEAD)
 # Prints PASS, or FAIL with commit/file/line for each hit; exits 1 on any hit.
 set -euo pipefail
@@ -61,11 +62,16 @@ msg_hits="$(git log --no-color --format='@@commit %h%n%B' "${range}" |
         /^@@commit / { c = $2; next }
         strip($0) ~ re { printf "  %s (commit message): %s\n", c, substr($0, 1, 160) }')"
 
+# Author/committer identity is published with every commit; the allowlist does not apply to it.
+id_hits="$(git log --no-color --format='%h %an <%ae> / %cn <%ce>' "${range}" |
+    awk -v re="${regex}" '$0 ~ re { printf "  %s (author/committer identity)\n", $0 }')"
+
 n_commits="$(git rev-list --count "${range}")"
-if [[ -n "${hits}${msg_hits}" ]]; then
+if [[ -n "${hits}${msg_hits}${id_hits}" ]]; then
     echo "FAIL  publish leak check over ${range} (${n_commits} commits):"
     [[ -n "${hits}" ]] && echo "${hits}"
     [[ -n "${msg_hits}" ]] && echo "${msg_hits}"
+    [[ -n "${id_hits}" ]] && echo "${id_hits}"
     echo "Scrub before publishing: rewrite the unpushed commits with placeholders, never push and fix after."
     exit 1
 fi

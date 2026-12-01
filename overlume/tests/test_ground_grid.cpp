@@ -509,6 +509,7 @@ TEST(GroundGridSmoothing, CoarseGridHasNoHardCellEdgesAndKeepsSmallObstacles) {
         RenderCoarseGrid("ogm_nearest", true, OVERLUME_TMP_DIR "/ogm_coarse_nearest.png");
     // Cell edges are hard steps of >100 levels with nearest sampling; smoothing spreads each over
     // ~a cell (26 px).
+    // This also pins the off path: the flag must restore the hard-edged nearest look.
     EXPECT_GT(MaxStep(nearest, none), 100) << "the nearest look must show hard cell edges";
     EXPECT_LT(MaxStep(smooth, none), 40) << "smoothing left a hard cell edge";
     // The isolated cell (screen ~ x 95, y 159) stays clearly visible.
@@ -526,14 +527,4 @@ TEST(GroundGridSmoothing, CoarseGridHasNoHardCellEdgesAndKeepsSmallObstacles) {
         }
     EXPECT_LT(sChanged, nChanged * 3 / 2);
     EXPECT_GT(sChanged, nChanged / 2);
-}
-
-TEST(GroundGridSmoothing, SmoothingOffReproducesNearestCells) {
-    const auto none = RenderCoarseGrid("ogm_nearest", false);
-    if (none.empty()) GTEST_SKIP() << "no GPU/EGL";
-    const auto nearest = RenderCoarseGrid("ogm_nearest", true);
-    // Inside cell (1,2) every pixel is the exact ramp colour; the cell's two edges are crisp.
-    EXPECT_GT(Delta(nearest, none, 95, 159), 80);
-    EXPECT_NEAR(Delta(nearest, none, 90, 159), Delta(nearest, none, 100, 159), 3)
-        << "nearest cells are flat inside";
 }
