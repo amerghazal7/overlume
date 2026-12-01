@@ -1945,11 +1945,12 @@ TEST(EnvironmentStreamOverlay, BrightnessScalesTheImagery) {
         << "brightness 3 must lift the imagery's red on the tile's ~2,600 pixels (frame red sum "
         << *dim << " at 1, " << *bright << " at 3)";
     // The imagery texture is sRGB (SRGB8_A8): red 100 is the albedo 0.127. As RGBA8 it would be
-    // 0.39, three times brighter, which lifts the tile's ~2,600 pixels by about 150,000 in the
-    // frame's red sum. Measured at 1x: 11,151,722 with SRGB8_A8 (llvmpipe: 11,158,234), 11,302,078
-    // with RGBA8. The ceiling is their midpoint, 11,230,000: 78,000 above the sRGB sum, 72,000
-    // below the RGBA8 one, and ten times the 6,500 the two GPUs differ by.
-    EXPECT_LT(*dim, 11230000u) << "the imagery must be sampled as sRGB (SRGB8_A8): RGBA8 reads "
+    // 0.39, three times brighter, which lifts the tile's ~2,600 pixels by about 170,000 in the
+    // frame's red sum. The sum is the whole frame under light_clay, so it moves with that palette:
+    // re-measure both formats after a light_clay change. Measured at 1x with the 2026-12 palette:
+    // 16,301,547 with SRGB8_A8, 16,473,113 with RGBA8 (RTX 3090). The ceiling is their midpoint,
+    // 16,387,000: 85,000 from each, thirteen times the 6,500 llvmpipe and the GPU differed by.
+    EXPECT_LT(*dim, 16387000u) << "the imagery must be sampled as sRGB (SRGB8_A8): RGBA8 reads "
                                   "three times brighter (frame red sum "
                                << *dim << " at 1)";
 }

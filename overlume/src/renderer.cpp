@@ -388,7 +388,7 @@ void push_theme_to_scene(VisualRenderer& r, const detail::Theme& theme) {
     for (size_t i = 0; i < VisualRenderer::kAlertSeverityCount; ++i) {
         r.alertMaterial[i]->setParameter(
             "baseColor",
-            float4{alertTints[i].r, alertTints[i].g, alertTints[i].b, kAlertSeverityAlpha[i]});
+            float4{alertTints[i].r, alertTints[i].g, alertTints[i].b, theme.alerts.opacity[i]});
         r.alertMaterial[i]->setParameter("roughness", theme.material.roughness);
         r.alertMaterial[i]->setParameter("metallic", theme.material.metallic);
         r.alertTint[i] = alertTints[i];

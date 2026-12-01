@@ -114,12 +114,30 @@ otherwise — `dark_adas.yaml` keeps its green hero
 `hud.accent_color` tracks it), `light_clay.yaml` keeps its blue. Don't
 unify these two without seeing that decision again.
 
-## Named gap: object_tint judging at opacity 0.25
+## Light-ground fills: `objects.opacity` and `alerts.opacity`
 
-`objects: { opacity: 0.25 }` is the shipped repo-wide default (VM-078,
-unchanged by this pass) — every `TrackedObject` renders at 25% strength
-against its background, so the six per-class `object_tints` are also
-diluted to ~25% strength in this capture. A sentinel render (each tint set
+A translucent fill blends toward whatever is under it, and a light ground
+both dominates the blend and sits on the tone mapper's compressed shoulder,
+so the same opacity reads far weaker on `light_clay` than on `dark_adas`.
+The 2026-12 light refresh measured this on a top-down swatch board (each
+fill's Oklab distance from its ground) and compensates per theme:
+`objects.opacity` is 0.25 on `dark_adas` and 0.45 on `light_clay`, and the
+alert fills, once fixed at 0.18/0.35/0.45 in code, are now the theme token
+
+```yaml
+alerts: { opacity: [0.5, 0.7, 0.75] }  # info, warning, critical
+```
+
+(absent = the dark defaults `[0.18, 0.35, 0.45]`; values clamp to 0..1, a
+non-finite entry keeps its default; blended across theme transitions).
+Tints alone cannot do it: with the old alert alphas even gamut-edge tints
+left light_clay's warning fill at an Oklab distance of 0.04 from the ground.
+
+## Named gap: object_tint judging at reduced opacity
+
+`objects.opacity` below 1.0 (VM-078) means every `TrackedObject` renders at
+that strength against its background, so the six per-class `object_tints`
+are diluted the same way in this capture. A sentinel render (each tint set
 to a pure primary) confirms hue carries through the render path correctly;
 the dilution is a real, expected side effect of the shipped opacity value,
 not a bug in this harness. If a future palette review needs to judge

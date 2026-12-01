@@ -254,6 +254,7 @@ overlume::detail::Theme MakeSentinelTheme(float scalar, const std::string& name)
     t.ribbon.fade_start_m = scalar;
     t.ribbon.fade_end_m = scalar;
     t.objects.opacity = scalar;
+    t.alerts.opacity.fill(scalar);
     t.environment.tile_radius_m = scalar;
     t.environment.terrain_color = c;
     t.ogm.dynamic.color.fill(c);
@@ -337,6 +338,9 @@ TEST(ThemeTransition, SentinelThemesDetectAnyUnblendedField) {
     ExpectBetweenSentinels(mid.ribbon.fade_start_m, "ribbon.fade_start_m");
     ExpectBetweenSentinels(mid.ribbon.fade_end_m, "ribbon.fade_end_m");
     ExpectBetweenSentinels(mid.objects.opacity, "objects.opacity");
+    ExpectBetweenSentinels(mid.alerts.opacity[0], "alerts.opacity[0]");
+    ExpectBetweenSentinels(mid.alerts.opacity[1], "alerts.opacity[1]");
+    ExpectBetweenSentinels(mid.alerts.opacity[2], "alerts.opacity[2]");
     ExpectBetweenSentinels(mid.environment.tile_radius_m, "environment.tile_radius_m");
     ExpectBetweenSentinels(mid.environment.terrain_color, "environment.terrain_color");
     ASSERT_EQ(mid.height_grid.ramp.size(), 2u);

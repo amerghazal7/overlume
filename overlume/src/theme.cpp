@@ -130,6 +130,15 @@ Theme parse(const YAML::Node& root) {
     t.objects.opacity = std::clamp(
         (objects && objects["opacity"]) ? objects["opacity"].as<float>() : 1.0f, 0.0f, 1.0f);
 
+    const YAML::Node alerts = root["alerts"];
+    if (alerts && alerts["opacity"]) {
+        const Float3 o = to_float3(alerts["opacity"]);
+        const float v[3] = {o.r, o.g, o.b};
+        for (size_t i = 0; i < 3; ++i) {
+            if (std::isfinite(v[i])) t.alerts.opacity[i] = std::clamp(v[i], 0.0f, 1.0f);
+        }
+    }
+
     const auto parse_ramp = [&](const char* layer) {
         const YAML::Node node = root["ogm"] ? root["ogm"][layer] : YAML::Node();
         std::vector<OgmRampStop> stops;

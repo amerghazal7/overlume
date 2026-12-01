@@ -75,8 +75,6 @@ inline constexpr double kStaleFadeTimeoutSec = 1.0;
 
 inline constexpr float kRibbonMinHalfWidthM = 0.12f;
 
-inline constexpr float kAlertSeverityAlpha[3] = {0.18f, 0.35f, 0.45f};
-
 void fill_tangent_frames(std::vector<Vertex>& verts,
                          const std::vector<filament::math::float3>& normals);
 void build_unit_arrow(std::vector<Vertex>& verts, std::vector<uint16_t>& indices);
