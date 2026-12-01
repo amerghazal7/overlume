@@ -168,8 +168,8 @@ ogm:
       - { value: 100, color: [0.10, 0.45, 0.15], alpha: 1.0 }
   geometric:
     ramp:
-      - { value: 1,   color: [0.80, 0.70, 0.50], alpha: 0.35 }
-      - { value: 100, color: [1.00, 0.85, 0.40], alpha: 1.0 }
+      - { value: 1,   color: [0.718, 0.431, 0.120], alpha: 0.35 }
+      - { value: 100, color: [1.000, 0.567, 0.073], alpha: 1.0 }
 ```
 
 - `value` is the decoded cell value, 1–100 (OccupancyGrid 0–100; for
@@ -187,7 +187,8 @@ ogm:
   (`ThemeOgmRamp.RampsContrastWithTheirThemeGround` enforces this for the
   shipped themes). Dynamic is green in both shipped themes — a mid green on
   `dark_adas`, a deep green on `light_clay` — because one identical dark green
-  cannot contrast with both grounds.
+  cannot contrast with both grounds. Geometric is amber in both for the same
+  reason (it rendered near-white on `dark_adas` before 2026-12).
 
 ## Terrain heightfield (`height_grid:` block)
 

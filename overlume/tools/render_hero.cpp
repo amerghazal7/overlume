@@ -1024,7 +1024,7 @@ int main(int argc, char** argv) {
         sub("fog:         [0.028, 0.036, 0.085]", "fog:         [0.018, 0.022, 0.053]");
         sub("fog: { density: 0.010 }", "fog: { density: 0.035 }");
         sub("emissive: { ribbon_strength: 0.0 }", "emissive: { ribbon_strength: 0.6 }");
-        sub("car: [0.180, 0.210, 0.320]", "car: [0.10, 0.45, 1.00]");
+        sub("car: [0.187, 0.295, 0.511]", "car: [0.10, 0.45, 1.00]");
         sub("truck_van: [0.28, 0.32, 0.55]", "truck_van: [0.60, 0.25, 0.95]");
         sub("pedestrian: [0.85, 0.25, 0.25]", "pedestrian: [1.00, 0.20, 0.30]");
         sub("cyclist: [0.80, 0.50, 0.15]", "cyclist: [1.00, 0.75, 0.05]");
