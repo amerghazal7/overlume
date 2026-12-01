@@ -523,7 +523,7 @@ jobs:
           if [ "$DRY_RUN" != true ] && [ "$GITHUB_REF_TYPE" = tag ]; then mode=publish; fi
           tools/release/publish_maven_central.sh maven/overlume-maven-bundle.zip "$mode"
 
-  # Apple. macos-14 (Apple Silicon) builds both macOS arches (x86_64 runs under Rosetta) and the
+  # Apple. macos-15 (Apple Silicon) builds both macOS arches (x86_64 runs under Rosetta) and the
   # three iOS slices as separate jobs (one cesium-native vcpkg tree per slice), then merges them.
   # Filament: the prebuilt mac SDK for macOS arm64; built from source (with the SDK's arm64 host
   # tools) for macOS x86_64 and every iOS slice -- the prebuilt iOS SDK has no arm64 simulator slice.
@@ -537,10 +537,10 @@ jobs:
       fail-fast: false
       matrix:
         arch: [arm64, x86_64]
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 240
     env:
-      DEVELOPER_DIR: /Applications/Xcode_15.4.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -608,10 +608,10 @@ jobs:
     if: ${{ !cancelled() && needs.package-macos-build.result == 'success' }}
     permissions:
       contents: read
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
     env:
-      DEVELOPER_DIR: /Applications/Xcode_15.4.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -688,10 +688,10 @@ jobs:
       fail-fast: false
       matrix:
         slice: [device-arm64, sim-arm64, sim-x86_64]
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 240
     env:
-      DEVELOPER_DIR: /Applications/Xcode_15.4.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -738,10 +738,10 @@ jobs:
     if: ${{ !cancelled() && needs.package-ios-build.result == 'success' }}
     permissions:
       contents: read
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
     env:
-      DEVELOPER_DIR: /Applications/Xcode_15.4.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -872,10 +872,10 @@ jobs:
     if: ${{ !cancelled() && needs.sums.result == 'success' && needs.channels.result == 'success' && github.ref_type == 'tag' && (github.event_name == 'push' || !inputs.dry_run) }}
     permissions:
       contents: read
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: /Applications/Xcode_15.4.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -1155,7 +1155,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-22.04, pkg: pkg-linux-x86_64, variants: "shared" }
-          - { os: macos-14,     pkg: pkg-macos,        variants: "shared static" }
+          - { os: macos-15,     pkg: pkg-macos,        variants: "shared static" }
           - { os: windows-2022, pkg: pkg-windows,      variants: "shared static" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
