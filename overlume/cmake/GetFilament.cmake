@@ -312,6 +312,19 @@ if(OVERLUME_FILAMENT_FROM_SOURCE)
             execute_process(COMMAND ${CMAKE_COMMAND} --build ${_fil_bld} -j ${_fil_jobs} -- -k 0
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
             file(APPEND "${_fil_log}" "=== build (keep going, rc=${_rc}) ===\n${_out}\n")
+            if(NOT _rc EQUAL 0)
+                # The log stays on the runner; surface what failed so a CI log shows the cause.
+                string(REGEX MATCHALL "FAILED:[^\n]*|[^\n]*(error|fatal error) [A-Z]+[0-9]+[^\n]*"
+                       _fil_errs "${_out}")
+                list(REMOVE_DUPLICATES _fil_errs)
+                list(LENGTH _fil_errs _fil_err_n)
+                if(_fil_err_n GREATER 40)
+                    list(SUBLIST _fil_errs 0 40 _fil_errs)
+                endif()
+                list(JOIN _fil_errs "\n  " _fil_errs)
+                message(STATUS "overlume: Filament keep-going build rc=${_rc}; "
+                               "${_fil_err_n} failure line(s):\n  ${_fil_errs}")
+            endif()
             _overlume_fil_run(install "${_fil_log}" ${CMAKE_COMMAND} --install ${_fil_bld})
         else()
             _overlume_fil_run(build "${_fil_log}"
