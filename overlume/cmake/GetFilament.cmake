@@ -132,6 +132,25 @@ if(OVERLUME_FILAMENT_FROM_SOURCE)
             file(RENAME "${_fil_src}.tmp" "${_fil_src}")
         endif()
 
+        # gltfio's DracoCache.cpp defines DracoMesh's constructor (and, without Draco, its destructor)
+        # while DracoMeshDetails is still incomplete. Both need unique_ptr's deleter, and MSVC 14.52's
+        # STL rejects deleting an incomplete type: define them after the struct instead.
+        file(READ "${_fil_src}/libs/gltfio/src/DracoCache.cpp" _dc)
+        if(NOT _dc MATCHES "overlume: moved below DracoMeshDetails")
+            set(_dc_ctor "DracoMesh::DracoMesh(struct DracoMeshDetails* details) : mDetails(details) {}\n")
+            string(REPLACE "${_dc_ctor}" "// overlume: moved below DracoMeshDetails\n" _dc_patched "${_dc}")
+            string(REPLACE "DracoMesh::~DracoMesh() {}\nstruct DracoMeshDetails {};\n"
+                "struct DracoMeshDetails {};\nDracoMesh::~DracoMesh() {}\n" _dc_patched "${_dc_patched}")
+            string(REPLACE "#endif\n\n} // namespace filament::gltfio"
+                "#endif\n\n${_dc_ctor}\n} // namespace filament::gltfio" _dc_patched "${_dc_patched}")
+            if(NOT _dc_patched MATCHES "overlume: moved below DracoMeshDetails"
+               OR NOT _dc_patched MATCHES "struct DracoMeshDetails {};\nDracoMesh::~DracoMesh\\(\\) {}"
+               OR NOT _dc_patched MATCHES "mDetails\\(details\\) {}\n\n} // namespace filament::gltfio")
+                message(FATAL_ERROR "overlume: Filament's DracoCache.cpp no longer has the lines this patch targets")
+            endif()
+            file(WRITE "${_fil_src}/libs/gltfio/src/DracoCache.cpp" "${_dc_patched}")
+        endif()
+
         if(APPLE)
             # Filament 1.56.5 builds -Werror with -Wdeprecated after any flag we could add, and
             # Xcode 15's SDK deprecates the Metal calls it uses: drop -Werror from its own targets.
