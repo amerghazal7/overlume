@@ -120,7 +120,7 @@ These are golden frames from the test suite: the library renders them headlessly
 | Alert polygons | Info, warning and critical severities, coloured by the theme |
 | Generic markers | CUBE, SPHERE, CYLINDER, ARROW, LINE_STRIP, LINE_LIST, POINTS, TEXT, TRIANGLE_LIST and MESH (parity with RViz markers) |
 | Point clouds | Per-point RGBA. An integration can colourise lidar from the cameras |
-| Trajectory carpet | `TrajectoryCarpet` scene layer, with its own ROS adapter |
+| Trajectory carpet | `TrajectoryCarpet` scene layer |
 | Surround-view bowl | Stitches up to 6 camera feeds onto a bowl mesh, with feathering and exposure compensation |
 | Environment | Baked OSM clay buildings or streamed Cesium 3D Tiles, switchable live |
 | Scene dressing | Ground grid, sky, fog, sun shadows and image-based lighting, all set by theme tokens |

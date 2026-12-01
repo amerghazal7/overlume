@@ -65,8 +65,7 @@ cd ros && ./colcon_build.sh
 cmake --build overlume/build --target docs
 ```
 
-See the root [`README.md`](README.md) for the headless example and
-fixture-bag run commands.
+See the root [`README.md`](README.md) for the headless example.
 
 ## The gate
 

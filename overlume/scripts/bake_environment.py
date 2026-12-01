@@ -12,7 +12,7 @@ Usage:
   bake_environment.py --selfcheck
 
 `--anchor-lat/--anchor-lon/--anchor-heading-deg` are the SAME field order
-The integrating node logs the solved anchor in (VM-050 Step 4) --
+as the solved anchor the integrating node logs (VM-050 Step 4) --
 copy those three logged numbers here with no unit conversion or reordering.
 
 What this script does, precisely:

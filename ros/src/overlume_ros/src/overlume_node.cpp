@@ -78,7 +78,7 @@ public:
             cloud_topic, rclcpp::SensorDataQoS(),
             [this](sensor_msgs::msg::PointCloud2::ConstSharedPtr m) { OnCloud(*m); });
         grid_sub_ = create_subscription<nav_msgs::msg::OccupancyGrid>(
-            grid_topic, rclcpp::QoS(1).transient_local().reliable(),
+            grid_topic, rclcpp::QoS(1).reliable(),
             [this](nav_msgs::msg::OccupancyGrid::ConstSharedPtr m) { OnGrid(*m); });
         path_sub_ = create_subscription<nav_msgs::msg::Path>(
             path_topic, 10, [this](nav_msgs::msg::Path::ConstSharedPtr m) { OnPath(*m); });
@@ -118,7 +118,6 @@ private:
             if (std::isfinite(x) && std::isfinite(y) && std::isfinite(z))
                 local_cloud_.push_back({x, y, z});
         }
-        cloud_stamp_ = Now();
     }
 
     void OnGrid(const nav_msgs::msg::OccupancyGrid& m) {
@@ -137,7 +136,6 @@ private:
         grid_.resolution_m = m.info.resolution;
         grid_.width_cells = m.info.width;
         grid_.height_cells = m.info.height;
-        grid_.last_update_sec = Now();
         have_grid_ = true;
     }
 
@@ -146,7 +144,6 @@ private:
         for (const auto& ps : m.poses) {
             path_points_.push_back({ps.pose.position.x, ps.pose.position.y, ps.pose.position.z});
         }
-        path_stamp_ = Now();
     }
 
     void Render() {
@@ -155,40 +152,45 @@ private:
         scene.sim_time_sec = Now();
 
         // Ego: pose of base_link in the map frame.
-        double ex = 0, ey = 0, yaw = 0;
+        double ex = 0, ey = 0, ez = 0, yaw = 0;
         try {
             const auto tf = tf_buffer_.lookupTransform(map_frame_, base_frame_, tf2::TimePointZero);
             ex = tf.transform.translation.x;
             ey = tf.transform.translation.y;
+            ez = tf.transform.translation.z;
             yaw = YawOf(tf.transform.rotation);
-            scene.ego = {{ex, ey, tf.transform.translation.z}, yaw, 0.0, 1};
+            scene.ego = {{ex, ey, ez}, yaw, 0.0, 1};
         } catch (const tf2::TransformException& e) {
             scene.ego.valid = 0;  // the library draws the world without an ego until TF arrives
         }
 
-        // Cloud: base_link -> map by the ego pose (yaw and translation only).
+        // Cloud: base_link -> map by the ego pose (yaw and translation).
         const double c = std::cos(yaw), s = std::sin(yaw);
         cloud_points_.clear();
         for (const auto& p : local_cloud_) {
             const uint8_t shade = uint8_t(std::clamp(120.0 + 40.0 * p.z, 60.0, 255.0));
-            cloud_points_.push_back({{ex + c * p.x - s * p.y, ey + s * p.x + c * p.y, p.z},
+            cloud_points_.push_back({{ex + c * p.x - s * p.y, ey + s * p.x + c * p.y, ez + p.z},
                                      PackRgba(shade, shade, 255)});
         }
         const overlume::PointCloud cloud{cloud_points_.data(), uint32_t(cloud_points_.size()),
-                                         cloud_stamp_};
+                                         scene.sim_time_sec};
         if (!cloud_points_.empty()) {
             scene.point_clouds = &cloud;
             scene.point_cloud_count = 1;
         }
 
+        // The library fades layers that are not refreshed (about 1 s), so the last message of each
+        // input is held by stamping it with the render time. A dead input therefore stays on
+        // screen.
         grid_.cells = grid_cells_.data();
+        grid_.last_update_sec = scene.sim_time_sec;
         if (have_grid_) {
             scene.grids = &grid_;
             scene.grid_count = 1;
         }
 
         const overlume::PathRibbon path{overlume::PathRole::LOCAL, path_points_.data(),
-                                        uint32_t(path_points_.size()), path_stamp_};
+                                        uint32_t(path_points_.size()), scene.sim_time_sec};
         if (path_points_.size() >= 2) {
             scene.paths = &path;
             scene.path_count = 1;
@@ -200,10 +202,10 @@ private:
         overlume::CameraPose cam{};
         cam.eye[0] = ex - 12.0 * c;
         cam.eye[1] = ey - 12.0 * s;
-        cam.eye[2] = 6.0;
+        cam.eye[2] = ez + 6.0;
         cam.target[0] = ex;
         cam.target[1] = ey;
-        cam.target[2] = 0.0;
+        cam.target[2] = ez;
         cam.vfov_deg = 50.0;
 
         sensor_msgs::msg::Image img;
@@ -228,12 +230,10 @@ private:
     std::vector<uint8_t> rgb_;
     std::vector<overlume::Vec3> local_cloud_;
     std::vector<overlume::PointCloudPoint> cloud_points_;
-    double cloud_stamp_ = 0.0;
     std::vector<uint8_t> grid_cells_;
     overlume::GroundGridLayer grid_{};
     bool have_grid_ = false;
     std::vector<overlume::Vec3> path_points_;
-    double path_stamp_ = 0.0;
 
     rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr cloud_sub_;
     rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr grid_sub_;

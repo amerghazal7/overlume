@@ -1,5 +1,11 @@
 # Hybrid golden — VM-094 Task 5 Step 5
 
+> Status note (2026-12-01): the full node (`overlume_ros`), `hybrid_perf_gate.sh`,
+> `tf_flatten_fixture.py` and the other rig tools named below left this repository for a
+> downstream integration repository. The goldens and the library checks here are unchanged;
+> the node-driving steps are kept as a record of how these goldens were first captured and are
+> run downstream.
+
 Same fixture (`~/TPSProjector-fixtures/stack_v2_full_sensors_2026-09-09`,
 `ROS_DOMAIN_ID=93`, single-pass playback, `--start-offset 40`), 1280×720 —
 captured from two independently-running nodes, not a pixel diff (same Golden

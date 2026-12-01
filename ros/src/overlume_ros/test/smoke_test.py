@@ -17,7 +17,7 @@ import pytest
 import rclpy
 from geometry_msgs.msg import PoseStamped, TransformStamped
 from nav_msgs.msg import OccupancyGrid, Path
-from rclpy.qos import qos_profile_sensor_data, QoSProfile, DurabilityPolicy, ReliabilityPolicy
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, PointCloud2, PointField
 from tf2_msgs.msg import TFMessage
 
@@ -39,7 +39,29 @@ def _cloud(stamp):
     return msg
 
 
-def test_frame_is_not_flat():
+def _grab(node, frames, tf_pub, cloud_pub, path_pub, path, with_cloud, seconds=2.0):
+    """Publish TF (and optionally cloud + path) for a while; return the newest frame's bytes."""
+    frames.clear()
+    end = time.time() + seconds
+    while time.time() < end:
+        stamp = node.get_clock().now().to_msg()
+        tf = TransformStamped()
+        tf.header.stamp = stamp
+        tf.header.frame_id, tf.child_frame_id = "map", "base_link"
+        tf.transform.rotation.w = 1.0
+        tf_pub.publish(TFMessage(transforms=[tf]))
+        if with_cloud:
+            cloud_pub.publish(_cloud(stamp))
+            path_pub.publish(path)
+        rclpy.spin_once(node, timeout_sec=0.1)
+    return bytes(frames[-1].data) if frames else None
+
+
+def _differs(a, b, tol=8):
+    return sum(1 for x, y in zip(a, b) if abs(x - y) > tol)
+
+
+def test_each_input_changes_the_frame():
     os.environ["ROS_DOMAIN_ID"] = str(random.randint(100, 200))
     log = tempfile.TemporaryFile("w+")
     proc = subprocess.Popen([NODE, "--ros-args", "-p", "fps:=5.0"], stdout=log, stderr=log)
@@ -47,10 +69,8 @@ def test_frame_is_not_flat():
     node = rclpy.create_node("overlume_smoke_test")
     frames = []
     node.create_subscription(Image, "/rendering/image", frames.append, qos_profile_sensor_data)
-    latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
-                         reliability=ReliabilityPolicy.RELIABLE)
     tf_pub = node.create_publisher(TFMessage, "/tf", 10)
-    grid_pub = node.create_publisher(OccupancyGrid, "/ogm", latched)
+    grid_pub = node.create_publisher(OccupancyGrid, "/ogm", 1)  # default (volatile) QoS
     cloud_pub = node.create_publisher(PointCloud2, "/points", 1)
     path_pub = node.create_publisher(Path, "/path", 1)
 
@@ -61,7 +81,6 @@ def test_frame_is_not_flat():
     grid.info.origin.position.x = grid.info.origin.position.y = -10.0
     grid.info.origin.orientation.w = 1.0
     grid.data = [100 if (i % 40 + i // 40) % 7 == 0 else 0 for i in range(1600)]
-    grid_pub.publish(grid)
 
     path = Path()
     path.header.frame_id = "map"
@@ -71,25 +90,29 @@ def test_frame_is_not_flat():
         ps.pose.orientation.w = 1.0
         path.poses.append(ps)
 
+    args = (node, frames, tf_pub, cloud_pub, path_pub, path)
     try:
+        # Wait for the first frame (the node starts a renderer, which can take a while).
         deadline = time.time() + 60
         while time.time() < deadline and not frames and proc.poll() is None:
-            stamp = node.get_clock().now().to_msg()
-            tf = TransformStamped()
-            tf.header.stamp = stamp
-            tf.header.frame_id, tf.child_frame_id = "map", "base_link"
-            tf.transform.rotation.w = 1.0
-            tf_pub.publish(TFMessage(transforms=[tf]))
-            cloud_pub.publish(_cloud(stamp))
-            path_pub.publish(path)
             rclpy.spin_once(node, timeout_sec=0.2)
         log.seek(0)
         if "no renderer" in log.read():
             pytest.skip("no GPU/EGL")
         assert frames, "no frame arrived within 60 s"
-        d = bytes(frames[0].data)
-        assert len(d) == frames[0].width * frames[0].height * 3
-        assert len(set(zip(d[0::3], d[1::3], d[2::3]))) > 1, "frame is a single flat colour"
+
+        tf_only = _grab(*args, with_cloud=False)
+        assert tf_only, "no frame with TF only"
+
+        # The grid is published once, with default QoS: it must arrive and stay on screen.
+        while grid_pub.get_subscription_count() == 0 and time.time() < deadline:
+            rclpy.spin_once(node, timeout_sec=0.1)
+        grid_pub.publish(grid)
+        with_grid = _grab(*args, with_cloud=False, seconds=3.0)
+        assert _differs(tf_only, with_grid) > 500, "the grid did not change the frame"
+
+        with_all = _grab(*args, with_cloud=True)
+        assert _differs(with_grid, with_all) > 500, "the cloud and path did not change the frame"
     finally:
         proc.terminate()
         proc.wait(10)

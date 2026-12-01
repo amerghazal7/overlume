@@ -26,9 +26,7 @@ mapfile -t CMAKE_FILES < <(git ls-files 'overlume/cmake' | grep -E '\.cmake$' | 
 CMAKE_FILES+=("examples/CMakeLists.txt" "overlume/CMakeLists.txt" "ros/src/overlume_ros/CMakeLists.txt")
 mapfile -t MAT_FILES < <(git ls-files 'overlume/assets/materials' | grep -E '\.mat$')
 
-YAML_FILES=()
-
-FILES=("${CPP_FILES[@]}" "${SCRIPT_FILES[@]}" "${ROOT_TOOLS_FILES[@]}" "${CMAKE_FILES[@]}" "${MAT_FILES[@]}" "${YAML_FILES[@]}")
+FILES=("${CPP_FILES[@]}" "${SCRIPT_FILES[@]}" "${ROOT_TOOLS_FILES[@]}" "${CMAKE_FILES[@]}" "${MAT_FILES[@]}")
 
 if [[ ${#FILES[@]} -eq 0 ]]; then
     echo "error: no first-party files found — check the path list above" >&2

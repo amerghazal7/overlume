@@ -240,17 +240,6 @@ Which Filament build each binary links differs (overlume/cmake/GetFilament.cmake
         is inside the macOS arm64 dylib slice, not only in libfilamat.a.
 
 --------------------------------------------------------------------------------
-Noto Sans (NotoSans-Regular.ttf)
---------------------------------------------------------------------------------
-License:  SIL Open Font License, Version 1.1 (OFL-1.1)
-Upstream: https://github.com/googlei18n/noto-fonts
-See assets/fonts/ATTRIBUTION.md in the downstream integration repository for full provenance
-(sourced from this box's fonts-noto-core Debian package). License verified
-against that ATTRIBUTION.md's recorded source (the fonts-noto-core
-package's OFL-1.1 declaration), not independently re-fetched from
-upstream.
-
---------------------------------------------------------------------------------
 Kenney model packs (car.glb, truck_van.glb, pedestrian.glb)
 --------------------------------------------------------------------------------
 License:  CC0 1.0 Universal (public domain; credited per the packs' own
@@ -312,11 +301,8 @@ citation. The mapbox:// source streams at run time with the deployment's
 own MAPBOX_TOKEN (by name only): no Mapbox data is stored, cached or
 committed in this repository, and the tests use synthetic fixtures built in
 Mapbox's formats. Mapbox Streets v8 carries OpenStreetMap data (ODbL),
-credited on screen by "© OpenStreetMap". The Mapbox logo
-(assets/attribution/mapbox-logo.png in the downstream integration repository,
-provenance in the ATTRIBUTION.md beside it) is a Mapbox trademark, shipped only to meet that
-attribution requirement; whether it may stay in this repository is an open
-release check (docs/status.md).
+credited on screen by "© OpenStreetMap". This repository ships no
+Mapbox logo; a deployment that streams Mapbox data supplies its own attribution.
 
 --------------------------------------------------------------------------------
 Committed test fixtures (synthesized, no third-party data)

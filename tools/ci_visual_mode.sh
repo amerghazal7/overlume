@@ -94,6 +94,9 @@ ROS_SETUP="/opt/ros/humble/setup.bash"
 NODE_WS="${REPO_ROOT}/ros"
 NODE_LOG="${LOG_DIR}/node_colcon.log"
 NODE_PREFIX="${LOG_DIR}/prefix"
+NODE_BUILD="${LOG_DIR}/node_build"
+NODE_INSTALL="${LOG_DIR}/node_install"
+NODE_COLCON_LOG="${LOG_DIR}/node_colcon_log"
 NODE_STAGE_OK=1
 
 if [[ ! -f "${ROS_SETUP}" ]]; then
@@ -121,16 +124,33 @@ if [[ "${NODE_STAGE_OK}" == "1" ]]; then
         # A user-level pytest plugin that does not match the system pytest breaks ament's pytest probe.
         export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:--p no:anyio}"
         cd "${NODE_WS}"
-        rm -rf build install log
-        colcon build --event-handlers desktop_notification- \
+        # Build, install and log trees live under LOG_DIR: the developer's ros/ workspace (and its
+        # CMake cache) is never touched by the gate.
+        DIRS=(--build-base "${NODE_BUILD}" --install-base "${NODE_INSTALL}")
+        colcon --log-base "${NODE_COLCON_LOG}" build "${DIRS[@]}" --event-handlers desktop_notification- \
             --cmake-args -DCMAKE_BUILD_TYPE=Release "-Doverlume_DIR=${NODE_PREFIX}/lib/cmake/overlume" \
-            && colcon test --event-handlers desktop_notification- \
-            && colcon test-result --all --verbose
+            && colcon --log-base "${NODE_COLCON_LOG}" test "${DIRS[@]}" --event-handlers desktop_notification- \
+            && colcon --log-base "${NODE_COLCON_LOG}" test-result --test-result-base "${NODE_BUILD}" --all --verbose
     ) > "${NODE_LOG}" 2>&1 && NODE_RC=0 || NODE_RC=$?
     if [[ "${NODE_RC}" -eq 0 ]]; then
         NODE_SUMMARY="$(grep -E '^Summary: [0-9]+ tests?' "${NODE_LOG}" | tail -1 || true)"
+        # colcon reports success when no test is registered (e.g. ament lost pytest): require the
+        # smoke test's own result file and at least one test, so a dropped test cannot pass.
+        NODE_TESTS="$(sed -n 's/^Summary: \([0-9]\+\) tests\?.*/\1/p' "${NODE_LOG}" | tail -1)"
+        if [[ ! -f "${NODE_BUILD}/overlume_ros/test_results/overlume_ros/smoke_test.xunit.xml" \
+              || "${NODE_TESTS:-0}" -lt 1 ]]; then
+            echo "FAIL  example node: smoke_test did not run (summary '${NODE_SUMMARY:-none}')"
+            NODE_RC=1
+        fi
+        # The node must compile against the staged prefix, never the checkout's headers.
+        if grep -q "${REPO_ROOT}/overlume/" "${NODE_BUILD}/overlume_ros/CMakeFiles/overlume_node.dir/flags.make"; then
+            echo "FAIL  example node: compiled against the checkout's overlume/ tree"
+            NODE_RC=1
+        fi
+    fi
+    if [[ "${NODE_RC}" -eq 0 ]]; then
         # The node must link the staged library, not an installed one that happens to be older.
-        NODE_EXE="${NODE_WS}/build/overlume_ros/overlume_node"
+        NODE_EXE="${NODE_BUILD}/overlume_ros/overlume_node"
         NODE_LIB="$(ldd "${NODE_EXE}" 2>/dev/null | awk '$1 == "liboverlume.so.1" {print $3}')"
         if [[ "${NODE_LIB}" != "${NODE_PREFIX}/"* ]]; then
             echo "FAIL  example node (liboverlume.so.1 resolves to '${NODE_LIB:-nothing}', not ${NODE_PREFIX})"
