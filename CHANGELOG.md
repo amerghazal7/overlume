@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-01
+
 ### Added
 
 - Occupancy grids render smooth at any input resolution: the ground-grid material reconstructs the ramp-mapped colours with a cubic B-spline (4x4 cells, 16 occupancy fetches plus at most 16 ramp fetches per pixel, premultiplied so free and unknown cells fade out instead of bleeding colour) and sharpens coverage with a soft threshold so a lone occupied cell stays fully visible (this dilates occupied areas by about a quarter cell and fills one-cell free holes; set `ogm.smoothing: false` where gaps matter). No public header change (`kSceneVersion` unchanged). New theme token `ogm.smoothing` (default `true`; `false` restores the nearest-cell look). Fine grids drift (under 0.3% of pixels differ by more than 8 levels) against the existing goldens (`ogm_offroad_light_clay` and the three `height_grid_terrain_*`, all still passing); candidates are listed for promotion.
@@ -243,7 +245,8 @@ entries with a recorded historical-document discrepancy).
 - **Epic 6 — v1.1: Cesium 3D Tiles streaming** (VM-060…064) + post-close
   tail: closed 2026-09-16, final cross-cutting review 2026-09-17.
 
-[Unreleased]: https://github.com/amerghazal7/overlume/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/amerghazal7/overlume/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/amerghazal7/overlume/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/amerghazal7/overlume/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/amerghazal7/overlume/compare/v0.1.0...v1.0.0
 [0.1.0]: https://github.com/amerghazal7/overlume/releases/tag/v0.1.0
