@@ -160,6 +160,21 @@ if(OVERLUME_FILAMENT_FROM_SOURCE)
                 string(REPLACE "-Wall -Werror)" "-Wall)" _fc "${_fc}")
                 file(WRITE "${_fil_src}/${_f}" "${_fc}")
             endforeach()
+            # Its bundled zlib and libpng take TARGET_OS_MAC for classic Mac OS (fdopen defined to
+            # NULL, <fp.h>), which the macOS 15 SDK of Xcode 16.4 rejects. Upstream dropped both tests.
+            foreach(_p "third_party/libz/zutil.h@#if defined(MACOS) || defined(TARGET_OS_MAC)@#if defined(MACOS)"
+                       "third_party/libpng/pngpriv.h@defined(THINK_C) || defined(__SC__) || defined(TARGET_OS_MAC)@defined(THINK_C) || defined(__SC__)")
+                string(REPLACE "@" ";" _p "${_p}")
+                list(GET _p 0 _f)
+                list(GET _p 1 _from)
+                list(GET _p 2 _to)
+                file(READ "${_fil_src}/${_f}" _fc)
+                string(REPLACE "${_from}" "${_to}" _fc_patched "${_fc}")
+                if(_fc_patched MATCHES "TARGET_OS_MAC")
+                    message(FATAL_ERROR "overlume: Filament's ${_f} no longer has the line this patch targets")
+                endif()
+                file(WRITE "${_fil_src}/${_f}" "${_fc_patched}")
+            endforeach()
         endif()
 
         if(WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
@@ -333,7 +348,7 @@ if(OVERLUME_FILAMENT_FROM_SOURCE)
             file(APPEND "${_fil_log}" "=== build (keep going, rc=${_rc}) ===\n${_out}\n")
             if(NOT _rc EQUAL 0)
                 # The log stays on the runner; surface what failed so a CI log shows the cause.
-                string(REGEX MATCHALL "FAILED:[^\n]*|[^\n]*(error|fatal error) [A-Z]+[0-9]+[^\n]*"
+                string(REGEX MATCHALL "FAILED:[^\n]*|[^\n]*(error|fatal error) [A-Z]+[0-9]+[^\n]*|[^\n]*: (fatal )?error: [^\n]*"
                        _fil_errs "${_out}")
                 list(REMOVE_DUPLICATES _fil_errs)
                 list(LENGTH _fil_errs _fil_err_n)
