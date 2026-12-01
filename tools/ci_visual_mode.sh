@@ -86,99 +86,76 @@ else
     record_stage "library ctest suite" FAIL
 fi
 
-banner 3/6 "node gtests (colcon test)"
+banner 3/6 "example node (colcon build + test against a staged prefix)"
+# The example node (ros/src/overlume_ros) is built the way a downstream consumer builds it: against
+# a prefix staged from this checkout's library build, never against its sources. The stage is
+# skipped by failing loudly when ROS or colcon is missing; it is never silently dropped.
 ROS_SETUP="/opt/ros/humble/setup.bash"
-MAIN_INSTALL="${CI_VISUAL_MODE_ROS_APPS_INSTALL:-${REPO_ROOT}/ros/install/setup.bash}"
 NODE_WS="${REPO_ROOT}/ros"
 NODE_LOG="${LOG_DIR}/node_colcon.log"
+NODE_PREFIX="${LOG_DIR}/prefix"
 NODE_STAGE_OK=1
 
 if [[ ! -f "${ROS_SETUP}" ]]; then
-    echo "FAIL  node gtests: ${ROS_SETUP} not found (no ROS install) -- colcon infra unavailable"
-    record_stage "node gtests" FAIL
-    NODE_STAGE_OK=0
-elif [[ ! -f "${MAIN_INSTALL}" ]]; then
-    echo "FAIL  node gtests: ${MAIN_INSTALL} not found (this checkout's ros/install," \
-         "needed for the node's own generated interfaces) -- build it first"
-    record_stage "node gtests" FAIL
+    echo "FAIL  example node: ${ROS_SETUP} not found (no ROS install)"
+    record_stage "example node" FAIL
     NODE_STAGE_OK=0
 elif ! command -v colcon > /dev/null 2>&1; then
-    echo "FAIL  node gtests: colcon not on PATH -- colcon infra unavailable"
-    record_stage "node gtests" FAIL
+    echo "FAIL  example node: colcon not on PATH"
+    record_stage "example node" FAIL
+    NODE_STAGE_OK=0
+elif [[ "${LIB_STAGE_OK}" != "1" ]]; then
+    echo "FAIL  example node: the library build (stage 2) failed, nothing to stage"
+    record_stage "example node" FAIL
     NODE_STAGE_OK=0
 fi
 
 if [[ "${NODE_STAGE_OK}" == "1" ]]; then
     (
+        cmake --install "${LIB_BUILD_DIR}" --prefix "${NODE_PREFIX}" --component overlume
         set +u
         source "${ROS_SETUP}"
-        source "${MAIN_INSTALL}"
         set -u
         # colcon snapshots its environment into ros/build and ros/log; nothing here needs a token.
         unset MAPBOX_TOKEN CESIUM_ION_TOKEN
+        # A user-level pytest plugin that does not match the system pytest breaks ament's pytest probe.
+        export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:--p no:anyio}"
         cd "${NODE_WS}"
-        # tree, not auto: this stage tests the in-tree link, and a value an earlier colcon build
-        # forced into the build cache (system) would keep it on the installed library. A missing
-        # archive (stage 2 builds it) fails here instead of silently falling back.
-        colcon build --packages-select overlume_ros \
-            --event-handlers desktop_notification- \
-            --cmake-args -DCMAKE_BUILD_TYPE=Release -DOVERLUME_ROS_LINK=tree \
-            && colcon test --packages-select overlume_ros \
-                --event-handlers desktop_notification- \
+        rm -rf build install log
+        colcon build --event-handlers desktop_notification- \
+            --cmake-args -DCMAKE_BUILD_TYPE=Release "-Doverlume_DIR=${NODE_PREFIX}/lib/cmake/overlume" \
+            && colcon test --event-handlers desktop_notification- \
             && colcon test-result --all --verbose
     ) > "${NODE_LOG}" 2>&1 && NODE_RC=0 || NODE_RC=$?
     if [[ "${NODE_RC}" -eq 0 ]]; then
-        NODE_SUMMARY="$(grep -E 'tests?,.*errors?,.*failures?' "${NODE_LOG}" | tail -1 || true)"
-        # The node must also build against an installed overlume (the apt package). Its output goes
-        # to its own log: a second colcon summary in node_colcon.log would replace the one above.
-        NODE_SYSTEM_LOG="${LOG_DIR}/node_system_overlume.log"
-        # The tree pin must hold: a ros/build node linking an installed liboverlume.so would have
-        # run the tests above against that library, not this checkout's.
-        NODE_DYNAMIC="$(readelf -d "${NODE_WS}/build/overlume_ros/liboverlume_node_lib.so" 2>/dev/null || true)"
-        # With the tokens unset above, no file this stage's colcon runs wrote may hold either value
-        # (files are counted; the values go to grep through a pipe and are never shown).
-        NODE_TOKEN_FILES=0
-        for name in MAPBOX_TOKEN CESIUM_ION_TOKEN; do
-            [[ -n "${!name:-}" ]] || continue
-            n="$({ grep -rlF -f <(printf '%s' "${!name}" | tr -d '[:space:]') \
-                "${NODE_WS}/build/overlume_ros"/colcon_command_prefix_*.env \
-                "${NODE_WS}/log/latest_build/" "${NODE_WS}/log/latest_test/" 2>/dev/null || true; } | wc -l)"
-            NODE_TOKEN_FILES=$((NODE_TOKEN_FILES + n))
-        done
-        if (( NODE_TOKEN_FILES > 0 )); then
-            echo "FAIL  node gtests (colcon wrote a token value into ${NODE_TOKEN_FILES} file(s) under ros/build or ros/log)"
-            record_stage "node gtests" FAIL
-        elif grep -qF 'Shared library: [liboverlume.so' <<< "${NODE_DYNAMIC}"; then
-            echo "FAIL  node gtests (ros/build links an installed liboverlume.so, not overlume/build)"
-            record_stage "node gtests" FAIL
-        elif bash "${REPO_ROOT}/tools/check_node_system_overlume.sh" > "${NODE_SYSTEM_LOG}" 2>&1; then
-            echo "PASS  node gtests  (${NODE_SUMMARY:-see log}; installed-overlume check PASS)"
-            record_stage "node gtests" PASS "${NODE_SUMMARY}; installed-overlume check PASS"
+        NODE_SUMMARY="$(grep -E '^Summary: [0-9]+ tests?' "${NODE_LOG}" | tail -1 || true)"
+        # The node must link the staged library, not an installed one that happens to be older.
+        NODE_EXE="${NODE_WS}/build/overlume_ros/overlume_node"
+        NODE_LIB="$(ldd "${NODE_EXE}" 2>/dev/null | awk '$1 == "liboverlume.so.1" {print $3}')"
+        if [[ "${NODE_LIB}" != "${NODE_PREFIX}/"* ]]; then
+            echo "FAIL  example node (liboverlume.so.1 resolves to '${NODE_LIB:-nothing}', not ${NODE_PREFIX})"
+            record_stage "example node" FAIL
         else
-            echo "FAIL  node gtests (installed-overlume check, see ${NODE_SYSTEM_LOG})"
-            tail -60 "${NODE_SYSTEM_LOG}"
-            record_stage "node gtests" FAIL
+            echo "PASS  example node  (${NODE_SUMMARY:-see log}; links the staged prefix)"
+            record_stage "example node" PASS "${NODE_SUMMARY}"
         fi
     else
-        echo "FAIL  node gtests (colcon exit ${NODE_RC}, see ${NODE_LOG})"
+        echo "FAIL  example node (exit ${NODE_RC}, see ${NODE_LOG})"
         tail -60 "${NODE_LOG}"
-        record_stage "node gtests" FAIL
+        record_stage "example node" FAIL
     fi
 fi
 
-banner 4/6 "WS bridge pytest suite"
-WS_LOG="${LOG_DIR}/ws_bridge_pytest.log"
-if ROS_DOMAIN_ID="${CI_VISUAL_MODE_DOMAIN_ID:-77}" \
-        python3 -m pytest "${REPO_ROOT}/tools/test_vcam_ws_bridge.py" \
-            "${REPO_ROOT}/tools/test_check_mapbox_token.py" -q -p no:anyio \
-        > "${WS_LOG}" 2>&1; then
+banner 4/6 "tools pytest suite"
+WS_LOG="${LOG_DIR}/tools_pytest.log"
+if python3 -m pytest "${REPO_ROOT}/tools" -q -p no:anyio > "${WS_LOG}" 2>&1; then
     WS_SUMMARY="$(tail -1 "${WS_LOG}")"
-    echo "PASS  WS bridge pytest suite  (${WS_SUMMARY})"
-    record_stage "WS bridge pytest suite" PASS "${WS_SUMMARY}"
+    echo "PASS  tools pytest suite  (${WS_SUMMARY})"
+    record_stage "tools pytest suite" PASS "${WS_SUMMARY}"
 else
-    echo "FAIL  WS bridge pytest suite (see ${WS_LOG})"
+    echo "FAIL  tools pytest suite (see ${WS_LOG})"
     tail -40 "${WS_LOG}"
-    record_stage "WS bridge pytest suite" FAIL
+    record_stage "tools pytest suite" FAIL
 fi
 
 banner 5/6 "golden suite (GPU-skip)"

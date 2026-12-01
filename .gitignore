@@ -8,7 +8,6 @@ __pycache__/
 ros/build/
 ros/install/
 ros/log/
-ros/system-overlume/
 *.db*CMakeFiles/
 .vscode/
 graphify-out/
@@ -24,12 +23,6 @@ graphify-out/
 **/build-*/
 **/*.mp4
 
-# VM-044: the ego glTF is a provisioned local asset (provisioning
-# script, not plain git — see overlume_ros/scripts/
-# provision_ego_model.sh), not a repo binary. Narrowed to *.glb so
-# assets/ego/ATTRIBUTION.md (same convention as assets/fonts, assets/models)
-# can still be committed.
-ros/src/overlume_ros/assets/ego/*.glb
 # colcon run-from-anywhere output at the repo root
 log/
 

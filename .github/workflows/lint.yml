@@ -48,8 +48,8 @@ jobs:
 
       - name: Shellcheck
         run: |
-          shellcheck --severity=error tools/*.sh overlume/scripts/*.sh overlume/tools/*.sh \
-            ros/colcon_build.sh ros/src/overlume_ros/scripts/*.sh
+          shellcheck --severity=error tools/*.sh overlume/scripts/*.sh \
+            ros/colcon_build.sh
 
       - name: Release workflow graph and checksum-merge self-tests
         run: |

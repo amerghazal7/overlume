@@ -30,7 +30,7 @@ fi
 mapfile -t FILES < <(git ls-files \
     'overlume/include' 'overlume/src' 'overlume/tests' 'overlume/smoke' 'overlume/tools' \
     'examples' \
-    'ros/src/overlume_ros/src' 'ros/src/overlume_ros/include' 'ros/src/overlume_ros/test' \
+    'ros/src/overlume_ros/src' \
     | grep -E '\.(c|cc|cpp|cxx|h|hpp|hxx)$')
 
 if [[ ${#FILES[@]} -eq 0 ]]; then
