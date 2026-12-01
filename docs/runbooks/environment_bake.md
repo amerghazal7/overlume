@@ -1,11 +1,9 @@
 # Environment-bake runbook
 
 How to bake OSM building footprints into the chunked, map-frame glTF format
-the visualization node loads as background environment geometry, and how to
-wire the output into the node. Grounded directly in
-`overlume/scripts/bake_environment.py` (read in full for
-this doc) and the node wiring in
-`ros/src/overlume_ros/src/overlume_node.cpp`.
+the library loads as background environment geometry, and what the
+integrating node must hand to the library. Grounded directly in
+`overlume/scripts/bake_environment.py` (read in full for this doc).
 Every command below was actually run against the script's committed test
 fixtures (network-free) while writing this doc — see "Verified" at the
 bottom.
@@ -55,30 +53,13 @@ bake_environment.py --selfcheck
 ## Where the anchor numbers come from
 
 **Never hand-guess `--anchor-lat`/`--anchor-lon`/`--anchor-heading-deg`.**
-The node solves this anchor itself (VM-050, `GeoAnchorSolver` in
-`geo_anchor.cpp`, sampling `map`→`base_link` TF plus `NavSatFix` fixes) and
-**logs it in exactly this script's flag order** the moment it solves
-(`overlume_node.cpp`'s `gps_sub_` callback):
-
-```
-geo-anchor solved: --anchor-lat %.8f --anchor-lon %.8f --anchor-heading-deg %.4f --anchor-height %.2f
-```
-
-Copy the first three logged numbers onto this script's command line verbatim
-(`--anchor-lat`/`--anchor-lon`/`--anchor-heading-deg`) — no unit conversion,
-no reordering (the script's own module docstring states this explicitly, and
-the log line is deliberately formatted to make the copy mechanical). The
-trailing `--anchor-height` is the anchor's own WGS84 ellipsoid height
-(2026-09-21 finding, `docs/status.md` item 4, `docs/runbooks/cesium.md`
-section 5b) — not one of this script's own flags; `bake_environment.py`
-still bakes at `alt_m=0.0` by its own, separate convention. If the node was
-configured with a `geo_datum_lat_deg` / `geo_datum_lon_deg` /
-`geo_datum_heading_deg` override (all three, or the override is rejected as
-a config error), the same log line fires synchronously at `on_configure()`
-instead of waiting on live GPS+TF, tagged `(geo_datum override)`. Two more
-params trim the height itself: `geo_datum_height_m` (finite overrides the
-sampled/override height) and `geo_anchor_height_offset_m` (always added on
-top) — see `docs/runbooks/cesium.md` section 5b.
+They are the geographic anchor of the map frame, the same numbers the
+integrating node hands to `overlume::set_environment_source()` as a
+`GeoAnchor` (`origin_lat_deg`, `origin_lon_deg`, `heading_rad`). Copy them
+from the integration that solved them, with no unit conversion or
+reordering. How a given robot integration solves and logs its anchor is
+that integration's runbook (the downstream integration repository's
+environment-sources runbook for the one this project shipped with).
 
 ## Fetch source: Overpass primary, Mapbox fallback (env var only)
 
@@ -141,67 +122,15 @@ to the recorded ego track (red line, when `--ego-track` was given) — a
 bake with the wrong anchor typically shows the footprints and the ego track
 in entirely different places, or rotated relative to each other.
 
-## Wiring the output into the node (VM-052 / VM-063 / VM-096)
+## Wiring the output into the library
 
-Five node parameters, all declared at `on_configure()`:
-
-- `environment_enabled` (default `true`) — the disable knob. **Live-settable**
-  via `on_params()` (`ros2 param set` / the vcam GUI's Environment Tiles
-  switch): it toggles the renderer's visibility flag through
-  `overlume::set_environment_visible()`, which hides/shows an already-loaded
-  source without tearing down its chunk index.
-- `environment_chunks_dir` (default `""` — "not configured", per-checkout):
-  the baked output directory (this doc's `--out`).
-- `environment_source_uri` (default `""`): an optional `ion://` streaming
-  source; empty means "use `environment_chunks_dir` as a baked dir" —
-  byte-for-byte the pre-VM-063 behavior. **Live-settable** via `on_params()`
-  (same param name), which re-arms a new source, gated on the geo-anchor
-  already being solved (same precondition `on_activate()`'s own arming path
-  enforces).
-- `environment_tile_cache_dir` (default `""`): appended to a non-empty
-  `environment_source_uri` as `?cache=<dir>` (skipped if the URI already
-  carries a `cache=` key, e.g. an explicit `cache=off`).
-- `environment_own_asset_uri` (default `""`): this deployment's own "clipped"
-  ion asset id, read back by the vcam GUI/WS bridge to resolve its "clipped"
-  preset — the node itself never dereferences it.
-
-(`environment_attribution`, a sixth `environment_*` param, gates the Google 3D
-Tiles attribution line and, for `mapbox://` sources, the Mapbox logo and text;
-it is unrelated to source selection — see `cesium.md` and `mapbox.md`.
-`environment_attribution_logo_path` names the Mapbox logo file; empty means
-the installed logo.)
-
-At `on_activate()` the node applies a three-way gate before calling
-`overlume::set_environment_source()`:
-
-1. `environment_enabled` **and** `environment_chunks_dir` **and**
-   `environment_source_uri` all empty → one `WARN` naming both params
-   ("environment layer disabled this run"), the entry point is never called
-   — this is the shipped default, not a failure. A streaming-only deployment
-   (an `ion://` URI, no bake) does **not** hit this gate — it arms via
-   `environment_source_uri` alone.
-2. `environment_enabled` **and** (a chunks dir or a source URI is set)
-   **and** the geo-anchor solver has already solved (or was overridden) →
-   `set_environment_source()` is called with the composed source URI
-   (`compose_environment_source_uri()`, `environment_source_uri.hpp`) and the
-   solved/overridden anchor; a failure to open it is a `WARN`, not fatal
-   ("no buildings this run").
-3. `environment_enabled` but no geo-anchor solved yet at `on_activate()` time
-   → one `WARN`, environment layer disabled for this run. Solving from live
-   `NavSatFix`+TF takes real motion, so a run with no `geo_datum_*` override
-   commonly reaches `on_activate()` before the anchor is solved — this is a
-   stated, accepted gap (spec Sec.4.5/9), not silently patched around. This
-   is the one precondition the live `environment_source_uri` switch in
-   `on_params()` still enforces too — a switch attempted before the anchor
-   solves is rejected, leaving the previous source (if any) intact.
-
-No restart is required to change source or visibility once the node is
-active: bake with the node's own logged anchor, point `environment_chunks_dir`
-at the bake's `--out` directory (or set `environment_source_uri` to an
-`ion://` streaming spec), and toggle `environment_enabled` or switch
-`environment_source_uri` live via `ros2 param set` or the vcam GUI, subject
-to the geo-anchor precondition above. See `docs/runbooks/cesium.md` for
-the streamed (`ion://`) source presets in detail.
+The bake's `--out` directory is the `source_uri` handed to
+`overlume::set_environment_source()` together with the same `GeoAnchor` the
+bake used; `set_environment_visible()` hides and shows a loaded source
+without tearing it down. Everything about which ROS parameters carry these
+values, and when the anchor is solved, belongs to the integration (the
+downstream integration repository's environment-sources runbook). See
+`docs/runbooks/cesium.md` for the streamed (`ion://`) sources.
 
 ## Verified
 
@@ -216,8 +145,7 @@ python3 bake_environment.py --selfcheck
 python3 bake_environment.py \
   --anchor-lat 25.1972 --anchor-lon 55.2744 --anchor-heading-deg 20.0 \
   --out <scratch-dir> \
-  --cache ../tests/fixtures/environment_overpass_cache_0.json \
-  --ego-track ../../ros/src/overlume_ros/test/fixtures/geo_anchor_samples_0.csv
+  --cache ../tests/fixtures/environment_overpass_cache_0.json
 # wrote 3 chunk(s), 5 footprint(s), index.yaml, verification_overlay.png
 
 python3 bake_environment.py --anchor-file anchor.yaml --out <scratch-dir> \
@@ -227,6 +155,5 @@ python3 bake_environment.py --anchor-file anchor.yaml --out <scratch-dir> \
 
 confirming: `--selfcheck` passes clean; both the `--anchor-lat/-lon/-heading-deg`
 and `--anchor-file` anchor forms produce identical `index.yaml` + `chunks/*.glb`
-output against the committed Overpass cache fixture (the first run's
-`verification_overlay.png` also draws the `--ego-track`), with no network
+output against the committed Overpass cache fixture, with no network
 access in either run.

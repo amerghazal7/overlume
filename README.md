@@ -15,7 +15,7 @@
 [Features](#features) ·
 [Quick start](#quick-start) ·
 [Install](#install) ·
-[ROS 2 node](#ros-2-node) ·
+[ROS 2 example](#ros-2-example-node) ·
 [Architecture](#architecture) ·
 [Docs](#documentation) ·
 [Contributing](#contributing)
@@ -24,13 +24,13 @@
 
 ---
 
-Overlume has two parts. The first is a ROS-free C++ rendering library built on [Google Filament](https://github.com/google/filament). The second is a ROS 2 lifecycle node that feeds the library live robot data. You give the library a plain-data scene: ego vehicle, tracked objects, paths, map, occupancy grids, alerts and point clouds. It renders the scene offscreen, with no display, and returns an RGB buffer.
+Overlume is a ROS-free C++ rendering library built on [Google Filament](https://github.com/google/filament), with a small example ROS 2 node that shows how to feed it. You give the library a plain-data scene: ego vehicle, tracked objects, paths, map, occupancy grids, alerts and point clouds. It renders the scene offscreen, with no display, and returns an RGB buffer.
 
 - **POD-only public API.** Two headers, `api.h` and `scene.h`, with no `std::` types crossing the boundary. They are append-only, and `overlume/scripts/check_pod_header.sh` enforces this.
 - **Headless.** Frames render into an EGL pbuffer, so no window system is needed.
 - **Data-driven themes.** Two YAML themes ship, `dark_adas` and `light_clay`, with an animated crossfade between them.
 - **Every element can be styled and switched off.** Each rendered element has style tokens and a disable knob.
-- **Drop-in for a new robot.** Adding a topic under an existing category takes one row in a profile YAML file, not code.
+- **Embeddable.** The library knows nothing about ROS or any robot stack: an integration converts its own data into the POD scene. A small [example node](ros/src/overlume_ros/README.md) shows how.
 
 Version 1.1.0. The scene ABI is `kSceneVersion = 9`. On an RTX 3090 the measured render time is about 10 ms p50 at roughly 30 Hz.
 
@@ -68,7 +68,7 @@ overlume::destroy_renderer(renderer);
 
 ## Gallery
 
-These are golden frames from the test suite: the library renders them headlessly and the gate compares every run against them. The one exception is the hybrid frame, which the ROS node composites.
+These are golden frames from the test suite: the library renders them headlessly and the gate compares every run against them. The one exception is the hybrid frame, which an integrating node composites.
 
 <table>
   <tr>
@@ -119,13 +119,13 @@ These are golden frames from the test suite: the library renders them headlessly
 | Occupancy grids | Per-layer colour ramps (`ogm.dynamic`, `ogm.geometric`) with yaw |
 | Alert polygons | Info, warning and critical severities, coloured by the theme |
 | Generic markers | CUBE, SPHERE, CYLINDER, ARROW, LINE_STRIP, LINE_LIST, POINTS, TEXT, TRIANGLE_LIST and MESH (parity with RViz markers) |
-| Point clouds | Per-point RGBA. The node can colourise lidar from the cameras |
+| Point clouds | Per-point RGBA. An integration can colourise lidar from the cameras |
 | Trajectory carpet | `TrajectoryCarpet` scene layer, with its own ROS adapter |
 | Surround-view bowl | Stitches up to 6 camera feeds onto a bowl mesh, with feathering and exposure compensation |
 | Environment | Baked OSM clay buildings or streamed Cesium 3D Tiles, switchable live |
 | Scene dressing | Ground grid, sky, fog, sun shadows and image-based lighting, all set by theme tokens |
-| HUD | A speed and mode readout plus leader-line callouts, composited in the node |
-| Quality | Presets 0 low, 1 med and 2 high via `set_quality`, plus an optional auto-drop governor in the node |
+| HUD | A speed and mode readout plus leader-line callouts, composited by the integration |
+| Quality | Presets 0 low, 1 med and 2 high via `set_quality`, left to the integration |
 
 <details>
 <summary><b>Public API summary</b></summary>
@@ -144,7 +144,7 @@ These are golden frames from the test suite: the library renders them headlessly
 | Environment | `set_environment_source(uri, GeoAnchor)`, `environment_source_state` (NONE, BAKED, STREAMING, STREAMING_FALLBACK), `set_environment_visible`, `environment_visible` |
 | Quality | `set_quality`, `get_quality` |
 
-A struct change bumps `kSceneVersion`; adding a free function bumps nothing. The library takes a raw `CameraPose`. Camera presets live in the node.
+A struct change bumps `kSceneVersion`; adding a free function bumps nothing. The library takes a raw `CameraPose`. Camera presets live in the integration.
 
 </details>
 
@@ -367,127 +367,34 @@ overlume/build/examples/01_hello_frame
 | OS | Ubuntu 22.04 (glibc 2.35) |
 | GPU | Any GPU with EGL. Hosted CI runs only the CPU-only tests |
 | Library | clang-18 / libc++-18 (installed by the script) and CMake 3.18 or newer. Filament is pinned to the sha256-verified 1.56.5 prebuilt SDK, because newer releases need glibc 2.38 or later |
-| Node | ROS 2 Humble with CycloneDDS |
-| GUI | Python 3.10, GTK3 and GStreamer |
+| Example node | ROS 2 Humble (optional) |
 
 > [!NOTE]
-> The library is built with clang/libc++ and the ROS node with gcc/libstdc++. The two never meet at a `std::` boundary, which is why the public API is POD-only. See [ADR-0003](docs/adr/0003-pod-boundary-clang-libcxx-lib.md) and [`overlume/README.md`](overlume/README.md).
+> The library is built with clang/libc++ and a ROS node with gcc/libstdc++. The two never meet at a `std::` boundary, which is why the public API is POD-only. See [ADR-0003](docs/adr/0003-pod-boundary-clang-libcxx-lib.md) and [`overlume/README.md`](overlume/README.md).
 
-## ROS 2 node
+## ROS 2 example node
 
-`ros/src/overlume_ros/` is a lifecycle node for **ROS 2 Humble**.
-
-```bash
-cd ros && ./colcon_build.sh && source install/setup.bash
-ros2 launch overlume_ros overlume_node.launch.py autostart:=true   # pass params_file:=<yaml> for your robot
-```
-
-With the apt package (overlume 1.1 or later, see [Install](#install)) and no `overlume/build/`, `./colcon_build.sh` links the installed library and installs its themes; an overlume outside the loader's default path (a tar.gz prefix) also needs `LD_LIBRARY_PATH` at run time.
-To force a link, run `colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release -DOVERLUME_ROS_LINK=system` (or `=tree`, this checkout's `overlume/build`) in `ros/`; `colcon_build.sh` cannot pass CMake arguments.
-A forced value sticks in the build cache and later `./colcon_build.sh` runs keep it (`tools/ci_visual_mode.sh` forces `tree` in `ros/build`): `-DOVERLUME_ROS_LINK=auto` restores the default.
-The node still builds from this checkout: it reads one internal header.
-
-A params profile is a YAML file layered over `default_params.yaml`, so its keys win and every other key keeps its default: `tools/validate_visual_mode.sh --params-profile NAME|/path.yaml`, or `ros2 launch overlume_ros overlume_node.launch.py params_profile:=NAME|/path.yaml` (a bare name resolves to the package's `config/<name>_params.yaml`).
-A robot integration keeps its profile, its calibration and its topic profile in its own package (`profile_dir`, `ego_model_path`) and builds against the installed library (`OVERLUME_ROS_LINK=system`). The simulator is the worked example:
-
-```yaml
-# sim_params.yaml
-/**:
-  ros__parameters:
-    profile: sim                  # topic profile; profile_dir names another directory for your own
-    gps_topic: /sim/feedback/gps  # NavSatFix the geo anchor samples
-    ego_model_path: /path/to/ego.glb
-```
-
-`ros2 launch overlume_ros overlume_node.launch.py params_profile:=$PWD/sim_params.yaml`. No ego model ships: to provision your own, convert an OBJ with `overlume/scripts/obj2gltf.py robot.obj model.glb` and install it with `ros/src/overlume_ros/scripts/provision_ego_model.sh model.glb`.
-The rig passes `initial_mode`, `use_sim_time`, `bowl_enabled` and `hybrid_enabled` after the files, so a profile cannot set those four.
-On a machine with an NVIDIA GPU the rig gives the node the NVIDIA EGL vendor and no `DISPLAY` (it prints `[gpu]`), so a desktop on an integrated GPU does not pull the renderer onto it; an explicit `__EGL_VENDOR_LIBRARY_FILENAMES` wins, and `OVERLUME_NVIDIA_EGL_VENDOR` names another vendor file.
-
-The node has three render modes, which you switch live on `/rendering/set_mode` (Int32) or with the `render_mode` parameter. The topic is reliable and transient-local, so a publisher must be too: `ros2 topic pub --once --qos-reliability reliable --qos-durability transient_local /rendering/set_mode std_msgs/msg/Int32 "{data: 1}"`.
-
-- **1, bowl:** surround view stitched from the camera feeds.
-- **2, hybrid:** the bowl plus colourised lidar.
-- **3, free look:** a virtual-camera scene. Buildings appear only in this mode.
-
-<details>
-<summary><b>Topics, services, profiles and parameters</b></summary>
-
-**Publishes:** `/rendering/image` (sensor_msgs/Image), `/rendering/camera_info`, `~/vcam_state`, `~/diagnostics` (DiagnosticArray, includes `render_ms`), `~/ego_state`.
-
-**Subscribes** (profile-driven):
-- MarkerArray topics for the HD map, dynamic objects, collision, generic markers and the trajectory carpet
-- nav_msgs/Path
-- OccupancyGrid and OccupancyGridUpdate
-- PointCloud2
-- NavSatFix (`gps_topic`)
-- `/robot/feedback/robot_speed_mps` (Float32)
-- camera Image, CameraInfo and Odometry
-- TF
-
-To add a topic, add a row to a profile YAML file; see the [profile authoring guide](docs/runbooks/profile_authoring.md).
-
-**Profiles:** `urban` (default), `offroad`, `sim`, `replay`.
-
-**Inputs:** the `~/set_virtual_cam` service, plus the topics `~/set_look` (Float64MultiArray), `~/set_theme` (String) and `/rendering/set_mode` (Int32).
-
-**Virtual-camera presets:** config, reverse_follow, left_side, right_side and top_down. The camera eases between presets with a 0.5 s smoothstep tween.
-
-**Live parameters:** `layer_objects`, `layer_paths`, `layer_map_elements`, `layer_grids`, `layer_alerts`, `layer_markers`, `layer_point_clouds`, `layer_trajectory_carpet`, `layer_height_grids`, `layer_surround_stitching`, `render_mode`, `environment_enabled`, `environment_source_uri`.
-
-**Launch-only parameters:** `hud_enabled`, `callouts_enabled`, `quality`, `out_width` / `out_height`, the theme directory, `initial_theme`, the ego model, and the bowl and camera parameters.
-
-**Quality governor:** set `governor_enabled` to turn it on (it is off by default). It lowers quality with hysteresis based on the measured `render_ms`. Defaults: window 30, drop at 28 ms, recover at 18 ms, 3 recover windows, minimum dwell 3.
-
-</details>
-
-<details>
-<summary><b>GUI and WebSocket bridge</b></summary>
-
-`tools/vcam_ws_bridge.py` bridges JSON over WebSocket to ROS; by default it listens on port 8765 on all interfaces (`--host`, `--port`). Foxglove's bridge defaults to 8765 too, so on a robot that runs it, start `tools/validate_visual_mode.sh` with `--bridge-port 8766`; it hands the port to its bridge and GUI. `tools/vcam_gui.py` is a GTK3 and GStreamer GUI that drives the node through it. Any WebSocket client can send these commands:
-
-`set_look`, `set_preset`, `set_render_mode`, `set_theme`, `get_params`, `set_param`, `save_params`, `set_layers`, `set_quality` (takes effect on restart), `set_surround_profile`, `set_environment_enabled`, `set_environment_source`.
-
-The bridge streams back `state`, `params`, `ack` and `error` frames.
-
-</details>
-
-<details>
-<summary><b>Replay a bag, run the live rig, record</b></summary>
-
-The sensor bags this project was developed against are not distributed. Record your own from a live stack and replay it:
+`ros/src/overlume_ros/` is a deliberately small example (one source file) showing how to feed the library from ROS 2 Humble: TF for the ego pose, one `PointCloud2`, one `OccupancyGrid` and one `Path` in, a `sensor_msgs/Image` at a fixed rate out. It builds against an installed library (the apt package, or a prefix staged with `cmake --install overlume/build --prefix <dir> --component overlume` and passed as `OVERLUME_DIR=<dir>/lib/cmake/overlume`):
 
 ```bash
-tools/record_fixture_bag.sh OUT_DIR
-tools/validate_visual_mode.sh --bag /path/to/your/bag
-tools/validate_visual_mode.sh --live                    # live rig
-# replay rig (docs/runbooks/replay_bag.md): start the rig first, then, once it prints "Rig is up":
-ros2 bag play /path/to/your/bag --clock --loop
+ros/colcon_build.sh && source ros/install/setup.bash
+ros2 launch overlume_ros overlume_node.launch.py
 ```
 
-You can still run the examples and the library tests without a bag.
-
-</details>
+See [`ros/src/overlume_ros/README.md`](ros/src/overlume_ros/README.md). The example is not a robot integration. Topic profiles, calibration, adapters for a particular autonomy stack and replay tests against recorded data belong in a downstream integration repository (see "Repository boundary" in [`AGENTS.md`](AGENTS.md)).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph Robot["Robot / ROS 2 graph"]
-    T["Cameras, lidar, objects, HD map,<br/>occupancy grids, paths, GPS, TF"]
-  end
-  subgraph Node["overlume_ros (gcc/libstdc++)"]
-    A["Profile-driven adapters"]
-    V["Virtual camera, HUD,<br/>quality governor"]
+  subgraph Int["Integration (your node, gcc/libstdc++)"]
+    A["Convert your data<br/>to the POD scene"]
   end
   subgraph Lib["overlume library (clang/libc++, Filament)"]
     R["POD API<br/>set_scene / render_frame"]
   end
-  W["vcam_ws_bridge.py<br/>JSON WebSocket"]
-  G["vcam_gui.py<br/>GTK3 + GStreamer"]
-  T --> A -- "SceneGraph (POD)" --> R
-  V --> R
-  R -- "RGB frame" --> O["/rendering/image"]
-  G <--> W <--> V
+  A -- "SceneGraph (POD)" --> R
+  R -- "RGB frame" --> O["your image topic"]
 ```
 
 ## Testing
@@ -500,8 +407,8 @@ The pre-merge gate runs six stages:
 
 1. POD header check
 2. library ctest suite
-3. node gtests
-4. WebSocket bridge pytest suite
+3. example node (colcon build and test against a prefix staged from the library build)
+4. tools pytest suite
 5. golden suite
 6. examples
 

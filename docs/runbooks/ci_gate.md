@@ -20,24 +20,17 @@ It runs, in order, and labels each stage PASS/FAIL:
    incrementally into `overlume/build` (clang/libc++
    toolchain) and runs its full `ctest` suite. Set `CI_VISUAL_MODE_CLEAN=1`
    to wipe that build dir first, so a stale library build can't mask a
-   broken clean build — the node stage (3) still builds incrementally.
-3. **Node gtests** — `colcon build` + `colcon test` for
-   `overlume_ros`. Needs a ROS install and
-   `overlume_ros` already built+installed somewhere sourceable
-   read-only (default: this checkout's own `ros/install`; override
-   with `CI_VISUAL_MODE_ROS_APPS_INSTALL=/path/to/setup.bash` when borrowing
-   another checkout's install space, e.g. from a worktree). Missing ROS/colcon
-   infra **fails this stage loudly** — a pre-merge gate never silently skips
-   the node.
-4. **WS bridge pytest suite** — `tools/test_vcam_ws_bridge.py` and
-   `tools/test_check_mapbox_token.py`.
-   Some of them (`test_bridge_e2e_mode3_orbit_and_frames`,
-   `test_bridge_e2e_set_layers_hides_and_shows`) start real
-   `overlume_node` / `vcam_ws_bridge.py` processes
-   and drive them by node name over ROS 2 — this stage pins them to an
-   isolated `ROS_DOMAIN_ID` (default `77`, override with
-   `CI_VISUAL_MODE_DOMAIN_ID`) so they can never resolve onto a live rig's
-   domain.
+   broken clean build — the node stage (3) rebuilds from scratch anyway.
+3. **Example node** — stages a prefix from the library build
+   (`cmake --install overlume/build --prefix <tmp> --component overlume`),
+   then `colcon build` + `colcon test` for the example package `overlume_ros`
+   with `-Doverlume_DIR=<tmp>/lib/cmake/overlume`, and checks the node links
+   the staged `liboverlume.so.1`. The package's one smoke test publishes a
+   synthetic grid, cloud, path and TF and expects a non-flat frame; it skips
+   without a GPU/EGL. Missing ROS/colcon infra **fails this stage loudly** —
+   a pre-merge gate never silently skips the node.
+4. **Tools pytest suite** — `pytest tools/` (the mapbox token preflight and
+   the obj2gltf usage check).
 5. **Golden suite (GPU-skip)** — some renderer gtests (goldens included)
    `GTEST_SKIP()` with no GPU/EGL and exit 0 either way, so a plain `ctest`
    summary can't tell a skip from a real pass. This stage re-derives OK vs.
@@ -49,17 +42,13 @@ It runs, in order, and labels each stage PASS/FAIL:
    complete one) — stage 2's suite-wide ok/skipped line is the complete
    skip check.
 
-It never plays a bag, and it never touches a rig it didn't itself start —
-stage 4's E2E tests start their own `overlume_node`
-/ bridge processes on an isolated ROS_DOMAIN_ID and tear down only the
-process group they themselves created (`validate_visual_mode.sh`'s own
-`--live` lesson: never a process the script didn't start).
+It never plays a bag and never touches a rig it didn't start: replay and
+integration tests against recorded data live in the downstream integration
+repository.
 
 **This gate requires a GPU/EGL-capable box.** It is not GPU-optional: without
 a GPU/EGL, the gate FAILS at stage 2 (`overlume`'s
-`ProjectToScreen.*` and `RendererQuality.*` tests) and stage 3 (the node's
-`test_callouts` / `test_hud_overlay` / `test_point_cloud_adapter` golden
-tests) — those deliberately assert `create_renderer()` succeeds on this box
+`ProjectToScreen.*` and `RendererQuality.*` tests) — those deliberately assert `create_renderer()` succeeds on this box
 (see the header comment of `tests/test_renderer_quality_presets.cpp`) and do
 not skip. Stage 5's OK-vs-SKIPPED breakdown exists so a partially-skipping
 run on a GPU box can't misread as a full pass; it does not mean a GPU-less
@@ -72,11 +61,9 @@ and pushes to `main`):
 
 - **`lint.yml`** — clang-format check (`tools/check_format.sh`), SPDX header
   check (`tools/check_spdx.sh`), shellcheck over `tools/*.sh`,
-  `overlume/scripts/*.sh`, `overlume/tools/*.sh`, `ros/colcon_build.sh` and
-  `ros/src/overlume_ros/scripts/*.sh`, a Python syntax check (`py_compile`)
-  over `tools/*.py` and the node's Python tests, `pytest tools/` (the
-  ROS/rclpy-, websockets- and `gi`-dependent cases skip themselves via
-  `importorskip`/`skipif` when those aren't present on the runner), and the
+  `overlume/scripts/*.sh` and `ros/colcon_build.sh`, a Python syntax check
+  (`py_compile`) over `tools/*.py` and the example node's test, `pytest tools/`
+  (the obj2gltf case skips itself when `trimesh` is absent), and the
   docs-link checker (`tools/check_docs_links.py`).
 - **`build.yml`** — installs the `libegl1-mesa-dev`/`libgles2-mesa-dev` headers every
   test binary needs at link time (`-lEGL`, pulled in transitively via
@@ -125,10 +112,8 @@ exists and still gates every merge:
   `build.yml` proves the library *compiles*, not that it *renders
   correctly*.
 - No golden/pixel-comparison coverage at all (those tests need a GPU).
-- No ROS 2 node build or test (`colcon build`/`colcon test`) — hosted CI
-  only builds `overlume` on its own. `lint.yml`'s `pytest tools/` step
-  exercises the operator-tool Python unit tests, not the ROS node.
-- No WS bridge end-to-end tests (stage 4 of the local gate).
+- No example-node build or test (`colcon build`/`colcon test`) — hosted CI
+  only builds `overlume` on its own.
 - No live-token, live-network checks (Cesium ion, Mapbox) — by design, per
   this repo's token rules; nothing in hosted CI needs a token.
 
@@ -151,14 +136,9 @@ toolchain* and the fix is re-pinning `LLVM_PKG_VERSION` in
 
 ## What green does not cover
 
-- The node package's Python integration tests not registered in
-  `overlume_ros/CMakeLists.txt` (e.g. `test/smoke_test.py`,
-  `test_vcam_contract.py`, `test_theme_ws.py`, `test_tf_adapter.py`,
-  `test_ego_anchored_vcam.py`, `test_extra_topic_parity.py`) never run under
-  stage 3's `colcon test`. Run them by hand against a live node.
-- Stage 4's WS bridge suite has tests that skip whenever
-  `ros/install` isn't built — the normal state in a worktree — and
-  the stage still reports PASS.
+- The example node is an example: stage 3 proves it builds against an
+  installed library and draws a frame, nothing about any robot's data.
+  Integration tests against recorded data are the downstream repository's.
 
 ## Benchmark (VM-041)
 

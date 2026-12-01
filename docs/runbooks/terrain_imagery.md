@@ -57,15 +57,13 @@ Mapbox side (the layer list, `imagery=satellite`, the DEM, request volume, the t
   redacting logger, the failure counter and, with `cache=<dir>`, the same tile cache.
 - Terrain and imagery requests count toward the ion account's usage, like the buildings'.
 
-### The `osm-terrain` GUI entry
+### The `osm-terrain` source
 
 | Entry | `environment_source_uri` | Look |
 |-------|--------------------------|------|
 | `osm-terrain` | `ion://96188?terrain=1&imagery=2` | Cesium OSM Buildings in the theme's clay, on Cesium World Terrain with Bing Maps Aerial |
 
-- Pick it in the vcam GUI's environment sources list, send
-  `{"cmd":"set_environment_source","preset":"osm-terrain"}` to the bridge, once the geo anchor
-  solves on the replay rig ([`replay_bag.md`](replay_bag.md)).
+- An integration offers it as an environment source once its geo anchor is solved.
 - It is the provider-agnostic proof: the overlay path `mapbox-satellite` uses, with no Mapbox code
   involved.
 
@@ -96,24 +94,15 @@ Mapbox side (the layer list, `imagery=satellite`, the DEM, request volume, the t
   transition (`parameter 'environment_terrain' has invalid type: …`). `enable`, `disable`,
   `satellite` and `ion:1` need no quotes, in a YAML file or after `-p`.
 - Read at configure, and applied to every source the node opens afterwards, live switches
-  included. A runtime `ros2 param set` of `environment_terrain` or `environment_imagery` reads
-  back as set but has no effect until the next configure. With `environment_terrain: ion:1` and
+  included. A runtime change of `environment_terrain` or `environment_imagery` has no effect until the
+  next configure. With `environment_terrain: ion:1` and
   `environment_imagery: ion:2`, the `osm` entry streams like `osm-terrain`, and so does `google`,
   whose 3D Tiles carry their own ground: leave both unset where `google` is used.
 - With `disable` (or `""`), terrain and imagery stay off unless the URI asks for them: these are
   the element's disable knobs.
 
-On the replay rig:
-
-```bash
-LIVE_SIM_TIME=true tools/validate_visual_mode.sh --live --profile replay \
-    --param gps_topic:=<NavSatFix topic> \
-    --param environment_terrain:=ion:1 --param environment_imagery:=ion:2
-```
-
-Start the player once the rig prints `Rig is up` (`replay_bag.md` §3), then arm `osm` once the
-geo anchor solves (the GUI, or the bridge command
-`{"cmd":"set_environment_source","preset":"osm"}`).
+The integration's replay rig and GUI steps for these parameters are in the downstream integration
+repository's environment-sources runbook.
 
 ## 4. The theme token `environment.terrain_color`
 
@@ -180,14 +169,10 @@ Offline, in the gate (`tools/ci_visual_mode.sh`):
   over fixture ion endpoints (a `layer.json` and quantized-mesh tiles encoded by the test).
 - `test_mapbox_terrain`: Mapbox terrain and imagery end to end over the fixture network, and the
   goldens below.
-- `test_environment_source_uri` (node): the two parameters and the attribution text.
 - The goldens `mapbox_terrain_synthetic_dark_adas` and `mapbox_terrain_synthetic_light_clay`.
 
-Offline, in the gate (`colcon test` registers both; each launches the node from `ros/install`):
-`ros/src/overlume_ros/test/test_asset_paths.py` reads both parameters back and checks the
-configure WARN, and
-`ros/src/overlume_ros/test/test_environment_live_switch.py` check 6 proves that activation and a
-live switch both compose them.
+Parameter handling (read at configure, string types, the live-switch composition) is tested in the
+downstream integration repository, which owns those parameters.
 
 Opt-in, never in the gate, needing `CESIUM_ION_TOKEN` and the network (it renders at the fixture
 anchor, the Burj Khalifa):

@@ -6,13 +6,22 @@ Canonical instructions for AI coding agents working in this repository.
 ## What this repo is
 
 Overlume: a real-time rendering library (Filament, clang/libc++) behind a
-POD-only public header pair, plus a ROS 2 lifecycle node that feeds it live
-robot data. Layout and the 2026-09-17 restructure plan:
+POD-only public header pair, with its assets, examples and one small example
+ROS 2 node (`ros/src/overlume_ros`, one source file). The full ROS node lives in
+a downstream integration repository. Layout and the 2026-09-17 restructure plan:
 `docs/plans/2026-09-17-overlume-restructure.md` (its path map covers older
 documents that still cite pre-restructure paths).
 
 ## Hard rules
 
+- **Repository boundary.** This repo holds the rendering library, its public
+  API, assets, examples and the small example node only. Robot-, stack- or
+  deployment-specific ROS integration (topic profiles, calibration, adapters
+  for a particular autonomy stack, replay and integration tests against
+  recorded data) belongs in a downstream integration repository and must not
+  be added here. A feature that needs both sides lands here first, as a
+  library change with its own check, and the downstream repository consumes
+  it from an installed library. Never fold the two into one commit or one repo.
 - **Tokens by name only.** `CESIUM_ION_TOKEN` and `MAPBOX_TOKEN` are never
   committed, echoed, logged, or pasted into any file or transcript. Scripts
   print PASS/FAIL and HTTP codes only. No test may need live network or a token.
@@ -66,9 +75,9 @@ tree directly.
 
 Library: `overlume/scripts/setup_toolchain_cesium.sh`, then `cmake --toolchain
 "$PWD/overlume/cmake/toolchain-clang-libcxx.cmake" -S overlume -B overlume/build -DOVERLUME_ENABLE_CESIUM=ON
-&& cmake --build overlume/build -j`. Node: `ros/colcon_build.sh`.
-Gate: `tools/ci_visual_mode.sh`. Live rig: `tools/validate_visual_mode.sh --live`.
-Bag replay (`ros2 bag play` + static TFs + live rig): `docs/runbooks/replay_bag.md`.
+&& cmake --build overlume/build -j`. Example node (needs the library
+installed, or `OVERLUME_DIR=<staged prefix>/lib/cmake/overlume`): `ros/colcon_build.sh`.
+Gate: `tools/ci_visual_mode.sh`.
 API docs: `cmake --build overlume/build --target docs` (Doxygen; not part of
 the default build) — see `docs/README.md`'s "API documentation" section.
 

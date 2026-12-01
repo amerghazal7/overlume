@@ -21,7 +21,7 @@ clone. Without it those files are 130-byte pointers and the golden gate
 stage fails instead of skipping.
 
 The library is built with a pinned, root-less clang-18/libc++-18 toolchain.
-The ROS node stays on the system's gcc/libstdc++ — see
+A ROS node stays on the system's gcc/libstdc++ — see
 `docs/adr/0003-pod-boundary-clang-libcxx-lib.md` for why the two never mix
 at a `std::` boundary. Bootstrap it with:
 
@@ -53,7 +53,7 @@ cmake --toolchain "$PWD/overlume/cmake/toolchain-clang-libcxx.cmake" \
 cmake --build overlume/build -j
 ```
 
-**ROS 2 node:**
+**Example ROS 2 node** (needs the library installed or staged, see its README):
 
 ```bash
 cd ros && ./colcon_build.sh
@@ -77,13 +77,11 @@ tools/ci_visual_mode.sh
 ```
 
 It runs, in order: a POD public-header check, the library's `ctest` suite,
-the ROS node's `colcon test` suite, the WebSocket bridge's pytest suite, a
+the example node's `colcon build` and `colcon test` against a staged prefix, the tools pytest suite, a
 golden-suite OK/SKIPPED breakdown, and the six `examples/` programs headless. **It requires a GPU/EGL-capable box** —
 without one, the renderer and golden-image stages fail, not skip.
 
-What green does **not** cover — several Python integration tests not wired
-into `colcon test`, and bridge tests that silently pass when `ros/install`
-isn't built — is spelled out in
+What green does **not** cover is spelled out in
 [`docs/runbooks/ci_gate.md`](docs/runbooks/ci_gate.md), along with what the
 newer hosted CI (below) does and does not overlap with it.
 
@@ -93,7 +91,7 @@ GitHub Actions runs lint, a CPU-only, library-only build (`ctest -L cpu`
 — see `docs/runbooks/ci_gate.md` for exactly which selector runs today),
 the Doxygen docs build, and
 tag-triggered releases — see `docs/runbooks/ci_gate.md`'s "Hosted CI"
-section. It does not build or test the ROS node. **The GPU/EGL gate above
+section. It does not build or test the example ROS node. **The GPU/EGL gate above
 stays local** — hosted CI has no GPU runner, so a green Actions run is not a
 substitute for running `tools/ci_visual_mode.sh` yourself before merging a
 rendering change.

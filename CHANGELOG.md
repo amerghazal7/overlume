@@ -7,28 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- Params profiles: `tools/validate_visual_mode.sh --params-profile NAME|PATH` and the launch argument `params_profile:=NAME|PATH` load `config/NAME_params.yaml` (or the file at PATH) after `default_params.yaml`, so the profile's keys override the defaults and the rest keep them. A robot integration keeps its params profile, camera calibration and topic profile in its own package and points the node at them with `params_profile:=`, `profile_dir` and `ego_model_path`, building against the installed library (see the README's Params profiles).
-- `tools/validate_visual_mode.sh --bridge-port N` starts the GUI's WebSocket bridge on port N and points the GUI at it, for robots where Foxglove's bridge holds the default 8765.
-- The ROS node builds against an installed overlume (the apt package, 1.1 or later) when the checkout has no library build. The CMake variable `OVERLUME_ROS_LINK` picks the link: `tree` (this checkout's `overlume/build`, as before), `system` (the installed shared library, with its headers and themes) or `auto`, the default, which is `tree` when `overlume/build/liboverlume.a` exists and `system` otherwise. `tools/check_node_system_overlume.sh` checks the `system` link in the gate.
-
-### Fixed
-
-- Point clouds vanished when the map frame puts `base_link` far from z = 0 (the reference robot: 33 m below): under `flatten_z` the ego is drawn at z = 0 but the cloud kept its map heights, so it sat 33 m under the ground and `min_z_m` dropped every point. The cloud now keeps its relief, measured from the ego's height.
-- `tools/validate_visual_mode.sh` gives the node the NVIDIA EGL vendor, and no `DISPLAY`, when an NVIDIA GPU is present. With the desktop on an integrated GPU the node rendered there (102 ms a frame against 2.8 ms on the RTX), and NVIDIA's EGL cannot open a display another GPU drives.
-- The `replay` profile subscribes best-effort on every row, as a recorded robot stack publishes; a reliable subscription received nothing from it.
-
 ### Changed
 
-- The ego model installs as `assets/ego/ego.glb`: `scripts/provision_ego_model.sh <model.glb>` provisions any glTF (`overlume/scripts/obj2gltf.py` converts an OBJ first). Without it the node draws the clay-box ego, as before.
-  A model provisioned under the previous file name in `assets/ego/` is no longer picked up: re-run `scripts/provision_ego_model.sh <model.glb>`.
-- `docs/runbooks/replay_bag.md` replays a rosbag2 recording with the `replay` profile.
-
-### Removed
-
-- The single-robot params profile and topic profile the package shipped in 1.0.0 and 1.1.0.
-- The logger-session replay wrapper and its runbook, replaced by `docs/runbooks/replay_bag.md`.
+- **Breaking for users of the old ROS node.** The full ROS 2 node (`ros/src/overlume_ros` with its adapters, profiles, vcam services and tests), the rig and replay tooling (`tools/validate_visual_mode.sh`, `vcam_gui.py`, `vcam_ws_bridge.py`, the flicker, probe and perf-gate scripts) and their runbooks left this repository for a downstream integration repository; they are not part of any release from here on. Params profiles and `tools/check_node_system_overlume.sh` went with them.
+- `ros/src/overlume_ros` is now a small example (one source file, one smoke test): TF `map`->`base_link`, one `PointCloud2`, one `OccupancyGrid` and one `Path` in, a `sensor_msgs/Image` out. It links the library only through `find_package(overlume CONFIG REQUIRED)`; `ros/colcon_build.sh` takes `OVERLUME_DIR=<prefix>/lib/cmake/overlume` for a staged prefix.
+- `tools/ci_visual_mode.sh` stage 3 builds and tests the example against a prefix staged from `overlume/build`; stage 4 is `pytest tools/`.
+- AGENTS.md: new "Repository boundary" rule (robot- or stack-specific ROS integration belongs downstream; a feature needing both sides lands here first as a library change).
 
 ## [1.1.0] - 2026-10-16
 

@@ -18,7 +18,7 @@ The source was built on the local `mapbox-environment` branch and pushed to `ori
 - The library reads `MAPBOX_TOKEN` from its environment each time a `mapbox://` source opens, and
   trims surrounding whitespace. No parameter, file or URI key carries it.
 - Unset or empty: the source does not open, and one log line names the variable. A live switch
-  is refused and the previous source stays. When the launch-time URI arms at activate (§7.2), the
+  is refused and the previous source stays. When a launch-time URI arms at activation, the
   node logs `set_environment_source: failed to open '…' -- no buildings this run`.
 - Put it in the deploy user's `~/.bashrc`, then open a new shell:
 
@@ -26,9 +26,8 @@ The source was built on the local `mapbox-environment` branch and pushed to `ori
   export MAPBOX_TOKEN=<paste the token here>
   ```
 
-- `tools/validate_visual_mode.sh` re-reads `MAPBOX_TOKEN` and `CESIUM_ION_TOKEN` from a fresh
-  login shell before it starts the node, because a long-lived terminal can hold a stale value. It
-  prints a `[token]` line when the two differed, never the value.
+- A long-lived terminal can hold a stale value: re-read the token from a fresh login shell before
+  starting the process that uses it, and never print it.
 - The token never appears in the URI, a parameter, a log line, a model or a file. The library
   sends it only as the `access_token` query parameter of its own requests, its log lines go
   through the redacting logger (`access_token=<redacted>`), and the source writes no cache.
@@ -130,13 +129,13 @@ default refinement reaches (the cap is z18), 8 × 8 = 64 tiles of about 280 m co
 and terrain away from the ego takes coarser, fewer ones (a few dozen near the ego, design §12). DEM
 and satellite tiles are Raster Tiles API requests, billed per request.
 
-## 4. The GUI entries
+## 4. The environment sources
 
-The vcam GUI's Environment tiles list (`tools/vcam_gui.py`, through `tools/vcam_ws_bridge.py`)
-holds the supported environment sources. Four of them are Mapbox:
+An integration offers these Mapbox sources to its users (the downstream integration repository's
+environment-sources runbook covers how a GUI or ROS parameter selects them). Four are Mapbox:
 
-| Entry | `environment_source_uri` | Look |
-|-------|--------------------------|------|
+| Source | `source_uri` | Look |
+|--------|--------------|------|
 | `mapbox` | `mapbox://buildings` | the theme's clay, like `osm` |
 | `mapbox-original` | `mapbox://buildings?materials=original` | Mapbox's, like `google` |
 | `mapbox-satellite` | `mapbox://buildings,terrain?imagery=satellite` | the theme's clay buildings standing on the DEM, satellite imagery on the ground |
@@ -145,13 +144,8 @@ holds the supported environment sources. Four of them are Mapbox:
 `osm-terrain`, the same terrain and imagery path on `ion://`, is in
 [`terrain_imagery.md`](terrain_imagery.md) §2.
 
-- Pick one in the GUI or send `{"cmd":"set_environment_source","preset":"mapbox"}` to the bridge,
-  once the anchor is solved (`replay_bag.md`).
-- The node refuses the switch until its geo anchor is solved, as for every source.
-- The GUI shows an entry as selected only when the node's `environment_source_uri` is exactly
-  that entry's string. A hand-set URI such as `mapbox://buildings?radius=800` leaves the list as
-  it was.
-- No Mapbox entry carries `cache=off`: the source never caches.
+- `set_environment_source()` needs a solved geo anchor, as for every source.
+- No Mapbox source carries `cache=off`: the source never caches.
 
 ## 5. Attribution
 
@@ -217,115 +211,21 @@ older path and is unchanged.
 
 ## 7. The demo
 
-The demo runs at the test site, Downtown Dubai around the Burj Khalifa (25.1972, 55.2744), with the
-replay rig and the vcam GUI's free look. A full geo-datum override (§7.2) puts the map there; without
-one (§7.1) the map stays wherever the bag was recorded. The rig owns the machine: starting it
-stops any rig already running on the box (same process names, port 8765) and any running
-`ros2 bag play`, so start the rig first and the player after it. With `LIVE_SIM_TIME=true` the
-rig's preflight skips its `/clock` check.
+The demo runs at the test site, Downtown Dubai around the Burj Khalifa (25.1972, 55.2744). Driving
+it end to end needs a ROS rig, a recorded bag and a GUI, which are the downstream integration
+repository's (its environment-sources runbook has the steps). What to check, whatever the rig:
 
-Before either run:
-
-1. Build the library with cesium on, and the node, in the checkout you run from (`AGENTS.md`,
-   "Build and test").
-2. Export `MAPBOX_TOKEN` (§1) and run `tools/check_mapbox_token.sh` (§2).
-3. Start the rig (§7.1 or §7.2). Once it prints `Rig is up`, play a recorded bag with
-   `ros2 bag play "$BAG_DIR" --clock --loop` ([`replay_bag.md`](replay_bag.md)); restart the
-   player after any rig restart.
-
-### 7.1 At the bag's own anchor
-
-Without an override, the bag's own GPS anchor places the map where the bag was recorded.
-
-```bash
-LIVE_SIM_TIME=true tools/validate_visual_mode.sh --live --profile replay \
-    --param gps_topic:=<NavSatFix topic>
-```
-
-Then arm `mapbox` from the GUI or the bridge once the anchor solves.
-
-- The anchor solves from the replayed GPS after 500 fixes and 20 m of travel; until then the node
-  refuses the switch.
-- Outside Downtown Dubai and Dubai Marina, expect extruded buildings only: Mapbox has no landmark
-  models there.
-- Arming `mapbox-original` shows Mapbox's look. The GUI list switches between the entries live.
-- Arming `mapbox-satellite` adds the terrain and the satellite imagery: imagery under the clay
-  extrusions, "© Maxar" on the attribution line, and the buildings standing on the surface along
-  the route.
-
-### 7.2 Downtown Dubai, the test site
-
-A full geo-datum override moves the map to Downtown:
-
-- `geo_datum_lat_deg`, `geo_datum_lon_deg` and `geo_datum_heading_deg` must all be set. A partial
-  override is logged as an ERROR and ignored. The anchor then waits for GPS, nothing arms at
-  activate (the node warns `no geo-anchor solved yet at on_activate()`), and no buildings show
-  until a live switch (a GUI entry or the bridge command) after the GPS solve, which streams them at the
-  bag's own anchor (§7.1).
-- The override pins where map (0, 0) is, and the compass bearing of map +x (90.0 means map +x
-  points east). It does not move the robot: the replayed path keeps its map coordinates. The
-  rehearsal keeps the bag's map heading and picks the latitude and longitude so that the path
-  runs on open ground near the Burj Khalifa.
-- The table's values fit the rehearsed bag. For another bag, read its map heading from
-  `--anchor-heading-deg` in the `geo-anchor solved:` line of a §7.1 run, and choose a latitude
-  and longitude that move its route's centre onto open ground near the Burj Khalifa (the target
-  minus the route centre's east and north offset).
-- With all three set, the anchor is solved at configure, so the launch-time
-  `environment_source_uri` arms at activate. No live switch is needed.
-- `geo_datum_height_m` and `geo_anchor_height_offset_m` are optional. They do not move Mapbox
-  buildings or terrain: without `terrain` the buildings stand on map z = 0, and with it map z = 0
-  is the DEM height at the anchor, at any anchor height.
-- The parameters are doubles: write `90.0`, not `90`.
-
-| Parameter | Value |
-|-----------|-------|
-| `geo_datum_lat_deg` | `25.1952210` |
-| `geo_datum_lon_deg` | `55.2709401` |
-| `geo_datum_heading_deg` | `90.1350` |
-
-Set `DATUM_LAT`, `DATUM_LON` and `DATUM_HEADING` to the table's values, then:
-
-```bash
-LIVE_SIM_TIME=true tools/validate_visual_mode.sh --live --profile replay \
-    --param gps_topic:=<NavSatFix topic> \
-    --param environment_source_uri:=mapbox://buildings \
-    --param "geo_datum_lat_deg:=${DATUM_LAT}" \
-    --param "geo_datum_lon_deg:=${DATUM_LON}" \
-    --param "geo_datum_heading_deg:=${DATUM_HEADING}"
-```
-
-For Mapbox's look, quote the URI:
-`--param 'environment_source_uri:=mapbox://buildings?materials=original'`. For Mapbox's look on
-satellite ground (the `mapbox-original-satellite` entry):
-`--param 'environment_source_uri:=mapbox://buildings,terrain?materials=original&imagery=satellite'`.
-
-The node log, `/tmp/overlume_validate/overlume_node.log`, shows a line containing
-`geo-anchor solved (geo_datum override): …` at configure and a line containing
-`environment source armed: 'mapbox://buildings` at activate.
-
-Expect the Burj Khalifa and the other landmarks as models, with no doubled extrusion under them,
-among streets of extruded buildings.
-
-### 7.3 What to check
-
-- The logo and the text are visible in mode 3 while the source streams, and gone in fallback.
+- The logo and the text are visible in free-look mode while the source streams, and gone in fallback.
 - `mapbox-original` shows Mapbox's look, and `mapbox` the theme's.
 - With `mapbox-satellite` and `mapbox-original-satellite`: satellite imagery on the ground, no
   sky between terrain tiles, the buildings on the surface along the whole route, and "© Maxar" on
-  the line. `mapbox-satellite`'s steady-state `render_ms` at Downtown stays within 1.5 times the
-  `osm` source's (design §11).
-- Steady-state `render_ms` (the `render_ms` status on `/overlume_node/diagnostics`), in clay mode,
-  stays within 1.5 times the `osm` source's at the same pose.
-- No token value in any log. Run both checks in a shell where §1's export is in effect: with
-  `MAPBOX_TOKEN` empty, every line would count as a hit. The token is read from a pipe, never put
-  on a command line. The first prints one count per rig log, and every count must be 0. The
-  second scans the node's own ROS log files and must print nothing:
-
-  ```bash
-  grep -cF -f <(printf '%s' "$MAPBOX_TOKEN" | tr -d '[:space:]') /tmp/overlume_validate/*.log
-  grep -rcF -f <(printf '%s' "$MAPBOX_TOKEN" | tr -d '[:space:]') \
-      "${ROS_LOG_DIR:-${ROS_HOME:-$HOME/.ros}/log}" | grep -v ':0$'
-  ```
+  the line. `mapbox-satellite`'s steady-state render time at Downtown stays within 1.5 times the
+  `osm` source's (design §11), in clay mode too.
+- Expect the Burj Khalifa and the other landmarks as models, with no doubled extrusion under them,
+  among streets of extruded buildings.
+- No token value in any log: scan the rig's logs and the ROS log directory with the token read from
+  a pipe (`grep -cF -f <(printf '%s' "$MAPBOX_TOKEN" | tr -d '[:space:]') <logs>`); every count must
+  be 0, and with `MAPBOX_TOKEN` empty every line would count as a hit.
 
 ## 8. Troubleshooting
 
@@ -397,8 +297,7 @@ among streets of extruded buildings.
   tilesets are gone, the clay plane is back, and the baked chunks from `fallback=` (the node's
   `environment_chunks_dir`) show instead. The
   fallback lasts for the source's life. Fix the cause, then select the source again: pick another
-  GUI entry and then the Mapbox one, rerun `--arm`, or run
-  `ros2 param set /overlume_node environment_source_uri mapbox://buildings`.
+  source and then the Mapbox one, or set `mapbox://buildings` again through the integration's control.
 - **A tile answers 429 or 5xx, or a request fails in transport.** A failure of fewer than eight
   requests in a row is retried, at most 3 attempts. After that the tile shows what loaded, and one
   line is logged. Eight in a row, as when a whole tile answers 429 or 5xx (17 requests), trips the

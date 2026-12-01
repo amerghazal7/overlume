@@ -130,7 +130,7 @@ After running, copy the PNG(s) from `OVERLUME_CAPTURE_OUT_DIR` into
 **Attribution caption (Google Map Tiles terms).** `env_source_google.png` is
 committed imagery rendered from Google Photorealistic 3D Tiles — credit:
 **"3D Tiles data (c) Google"**, the exact string the node composites live
-onto frames showing this preset (`overlume_node.cpp`, the
+onto frames showing this preset (the integrating node's
 `environment_attribution` HUD line, `cesium.md` §6's Attribution bullet).
 The node renders it via the HUD text primitive, but this doc's PNG is a pure
 library render (`overlume::render_frame`, see the note below) that never
@@ -222,11 +222,9 @@ PYEOF
 
 ## "clipped" — not renderable on this box
 
-The 4th GUI preset resolves to the node's own `environment_own_asset_uri`
-parameter, resolved server-side in `tools/vcam_ws_bridge.py`'s
-`set_environment_source` branch, not a fixed public ion asset id —
-and that parameter defaults to `""` and is **not configured** on this box
-(declared at `overlume_node.cpp:687`). There is no real ion asset id to point a
+The 4th preset resolves to an integration-supplied asset id (a node
+parameter in the downstream integration repository), not a fixed public ion
+asset id — and that parameter defaults to `""` and is **not configured** on this box. There is no real ion asset id to point a
 capture at; fabricating one would silently render some *other*, unrelated
 asset and mislabel it "clipped". `EnvSourceCapture.Clipped` always
 `GTEST_SKIP()`s with this exact reason (even with the capture opt-in set) —

@@ -96,13 +96,10 @@ dependency.
    re-create. Publishes no `TrackedObject`s, so it doesn't call
    `set_object_model_dir()` — there's nothing for a class model to apply to.
 
-## The reference integration app
+## The example ROS node
 
-These examples show the raw library API in isolation. The real, full
-integration lives at `ros/src/overlume_ros`: a ROS 2 lifecycle node whose
-**adapters** translate incoming ROS messages (TF, detections, point clouds,
-map layers, camera images, ...) into the POD structs these examples build
-by hand, and whose **profile YAML** maps ROS topics to those adapters at
-launch time — so adding a new data source to a deployment is a YAML row,
-not a code change. See `docs/runbooks/profile_authoring.md` for how a
-profile is put together.
+These examples show the raw library API in isolation. `ros/src/overlume_ros` is a small ROS 2
+example (one source file) that translates TF, a point cloud, an occupancy grid and a path into the
+POD structs these examples build by hand and publishes the frame as an image; see its
+[README](../ros/src/overlume_ros/README.md). Robot-specific integrations (topic profiles,
+calibration, adapters for a particular stack) live in a downstream integration repository.

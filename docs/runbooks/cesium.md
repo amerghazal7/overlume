@@ -154,8 +154,7 @@ z-correction both), on the assumption the anchor sits exactly on the
 ellipsoid — true in simulation (CARLA) but not on the real robot, where the
 Fixposition NavSatFix altitude at the anchor is ~1.7 m: Google's streamed
 ground rendered ~1.7 m above the road and buried it. Fixed by sampling the
-real height instead of assuming zero: `GeoAnchorSolver` (`geo_anchor.cpp`,
-`ros/src/overlume_ros`) now also accumulates `NavSatFix::altitude` (skipping
+real height instead of assuming zero: the integrating node's geo-anchor solver now also accumulates `NavSatFix::altitude` (skipping
 NaN samples) and sets `GeoAnchor::origin_height_m` to their mean. Two node
 params tune it — `geo_datum_height_m` (default NaN = use the sampled mean;
 finite overrides it, including under the `geo_datum_lat_deg`/`lon_deg`/
@@ -286,7 +285,7 @@ measured on the live rig. The 5-point batch is still ONE request per cycle
 the per-frame render-time delta flat (well under the 5 ms budget) before and
 after; the only new per-frame work is one extra `mat4` build (the tilt
 rotation) in `update_terrain_transform()`. `environment_follow_terrain` is
-read once at configure; a runtime `ros2 param set` takes effect only when a
+read once at configure; a runtime change takes effect only when a
 preset switch re-composes the URI.
 The applied offset AND tilt each first-order-smooth toward their own target
 with the SAME 0.5 s time constant — except the very first fit, which snaps

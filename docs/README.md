@@ -6,9 +6,10 @@ index; `docs/status.md` is the one status ledger.
 
 ## Folders
 
-- **`runbooks/`** — operational how-tos for a person running or deploying
-  the node: profile authoring, environment baking, Cesium ion setup, the
-  CI gate, the parity goldens, and the sign-off ledger.
+- **`runbooks/`** — operational how-tos for the library: environment baking,
+  Cesium ion and Mapbox setup, the CI gate, the parity goldens and the
+  release. Runbooks for driving a ROS integration (replay, profiles,
+  sign-off) live in the downstream integration repository.
 - **`design/`** — the visual-mode design spec and its backlog, the design
   record Epics 0-6 were built against, and later feature specs.
 - **`adr/`** — architecture decision records (unchanged by this restructure).
@@ -20,8 +21,6 @@ index; `docs/status.md` is the one status ledger.
 
 ## Runbooks (`docs/runbooks/`)
 
-- [`profile_authoring.md`](runbooks/profile_authoring.md) — add a topic to
-  the node's rendered scene via profile YAML only (autonomy-team audience).
 - [`environment_bake.md`](runbooks/environment_bake.md) — bake OSM building
   footprints into the environment-chunk format the node loads at
   `on_activate()`.
@@ -48,15 +47,9 @@ index; `docs/status.md` is the one status ledger.
   [`mapbox.md`](runbooks/mapbox.md), section 6).
 - [`theme_showcase.md`](runbooks/theme_showcase.md) — opt-in whole-palette
   single-frame capture harness used to judge theme candidates.
-- [`signoff.md`](runbooks/signoff.md) — the open/closed sign-off items
-  across epics, including the named exceptions the sign-off accepts.
 - [`bowl-golden-vm091.md`](runbooks/bowl-golden-vm091.md) /
   [`hybrid-golden-vm094.md`](runbooks/hybrid-golden-vm094.md) — the
   unified-engine migration's parity golden packages.
-- [`replay_bag.md`](runbooks/replay_bag.md) — validate against a recorded
-  rosbag2 bag: record, `ros2 bag play`, the static transforms a recording
-  lacks, the `replay` profile, `gps_topic`, the anchor height offset, the
-  network-loss check and the options a robot integration uses.
 - [`release.md`](runbooks/release.md) — cut, rehearse (dry run + `tools/release/channel_smoke.sh all`),
   verify and repair a cross-platform release; key rotation, Apple/Windows
   signing secrets, the real-Mac Metal check, Maven/keyserver prerequisites and
@@ -68,7 +61,7 @@ index; `docs/status.md` is the one status ledger.
 > **Scope note:** deployment/architecture notes for a two-node topology were
 > deferred at VM-095 and never re-entered — the unified-engine migration
 > (`docs/plans/2026-09-10-unified-engine-migration.md`) deleted that
-> topology, so `profile_authoring.md` and `environment_bake.md` above cover
+> topology, so `environment_bake.md` above covers
 > only the docs half of that deferred item.
 
 ## Design (`docs/design/`)
@@ -204,8 +197,8 @@ exactly what hosted CI does and does not cover.
 | Old path | New path |
 |---|---|
 | `cuda/src/libs/visual_renderer` | `overlume/` |
-| `cuda/src/ros_apps/src/overlume_visualization_node` | `ros/src/overlume_ros/` |
-| `cuda/scripts/ros_apps_build` | `ros/` |
+| `cuda/src/ros_apps/src/overlume_visualization_node` | the downstream integration repository (the full node left this repository on 2026-12-01; `ros/src/overlume_ros/` is now a small example) |
+| `cuda/scripts/ros_apps_build` | `ros/colcon_build.sh` (builds the example node only) |
 | `docs/visual_mode/` | `docs/runbooks/` |
 | `docs/visual_mode/README.md`'s pre-merge-gate + benchmark sections | `docs/runbooks/ci_gate.md` |
 | `docs/superpowers/plans/2026-08-*`, `2026-09-*` | `docs/plans/` |
@@ -214,7 +207,7 @@ exactly what hosted CI does and does not cover.
 | `docs/superpowers/specs/2026-08-18-visual-mode-{design,backlog}.md` | `docs/design/` |
 | `docs/visual_mode_project_backlog.md` | `docs/plans/archive/visual_mode_project_backlog.md` (superseded by `docs/status.md`) |
 | `mpviz` / `MPVIZ_*` / `visual_renderer` (identifiers) | `overlume` / `OVERLUME_*` / `overlume` |
-| `overlume_visualization_node` (ROS package/node) | `overlume_ros` / node `overlume_node` |
+| `overlume_visualization_node` (ROS package/node) | the downstream integration repository; this repository's `overlume_ros` / `overlume_node` is only an example |
 
 Historical documents under `docs/plans/2026-08-18-*`, `2026-09-09-*`,
 `2026-09-10-*`, and `docs/plans/archive/` were **not** edited for this
@@ -222,4 +215,4 @@ restructure — every path and identifier inside them is pre-restructure; use
 the table above to translate. The same applies to the dated design documents
 under `docs/design/`, the ADRs under `docs/adr/` (append-only records), and
 the dated runbooks `runbooks/bowl-golden-vm091.md`, `runbooks/hybrid-golden-vm094.md`
-and `runbooks/signoff.md`: they describe the tree as it was when written.
+and the retired `signoff.md` / `replay_bag.md` (removed with the node): they describe the tree as it was when written.
