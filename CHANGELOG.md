@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-08
+
 ### Added
 
 - Three free functions in `<overlume/scene.h>` that need no renderer (`kSceneVersion` unchanged), so integrations stop carrying their own copies: `wgs_to_map` and `map_to_wgs` convert between WGS84 and the map frame under a `GeoAnchor` (the equirectangular frame the baked environment is built in; the pin fixture `tests/fixtures/geo_anchor_cpp_pin_0.json` now cites the library as its source of truth), and `project_to_camera_uv` is the bowl's own camera projection for a rig-frame point.
@@ -256,7 +258,8 @@ entries with a recorded historical-document discrepancy).
 - **Epic 6 — v1.1: Cesium 3D Tiles streaming** (VM-060…064) + post-close
   tail: closed 2026-09-16, final cross-cutting review 2026-09-17.
 
-[Unreleased]: https://github.com/amerghazal7/overlume/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/amerghazal7/overlume/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/amerghazal7/overlume/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/amerghazal7/overlume/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/amerghazal7/overlume/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/amerghazal7/overlume/compare/v0.1.0...v1.0.0

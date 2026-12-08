@@ -4,7 +4,7 @@
 #pragma once
 
 #define OVERLUME_VERSION_MAJOR 1
-#define OVERLUME_VERSION_MINOR 2
+#define OVERLUME_VERSION_MINOR 3
 #define OVERLUME_VERSION_PATCH 0
 
 namespace overlume {

@@ -32,7 +32,7 @@ Overlume is a ROS-free C++ rendering library built on [Google Filament](https://
 - **Every element can be styled and switched off.** Each rendered element has style tokens and a disable knob.
 - **Embeddable.** The library knows nothing about ROS or any robot stack: an integration converts its own data into the POD scene. A small [example node](ros/src/overlume_ros/README.md) shows how.
 
-Version 1.2.0. The scene ABI is `kSceneVersion = 9`. On an RTX 3090 the measured render time is about 10 ms p50 at roughly 30 Hz.
+Version 1.3.0. The scene ABI is `kSceneVersion = 9`. On an RTX 3090 the measured render time is about 10 ms p50 at roughly 30 Hz.
 
 ## Hello frame
 
