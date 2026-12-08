@@ -215,6 +215,15 @@ struct GeoAnchor {
     double origin_height_m;
 };
 
+/// Map-frame position of a WGS84 point under an anchor: equirectangular east/north on a sphere of
+/// radius 6371000 m about the anchor origin, rotated by heading_rad; z is alt_m unchanged
+/// (origin_height_m is not applied). This is the frame the baked environment is built in; the
+/// streamed sources agree with it to within half a metre over 2 km. Needs no renderer.
+Vec3 wgs_to_map(GeoAnchor anchor, double lat_deg, double lon_deg, double alt_m);
+
+/// Inverse of wgs_to_map for x and y (z is ignored). Returns false for a null output pointer.
+bool map_to_wgs(GeoAnchor anchor, Vec3 map_point, double* out_lat_deg, double* out_lon_deg);
+
 constexpr uint32_t kMaxBowlCameras = 6;
 
 struct CameraExtrinsics {
@@ -240,6 +249,15 @@ struct BowlConfig {
     float sky_color[3];
     float exposure_compensation = 1.56f;
 };
+
+/// Where a calibrated camera sees a rig-frame point, as normalised image coordinates (u right,
+/// v down, pixel / size): the projection the bowl itself uses (pinhole plus the five Brown-Conrady
+/// coefficients in CameraIntrinsics::dist; R's columns are the camera's right, down and forward
+/// axes in the rig frame, t its position). Returns false, leaving the outputs untouched, when the
+/// point is behind the camera, lands outside the width x height image, or is too far off-axis for
+/// the distortion model. Needs no renderer.
+bool project_to_camera_uv(const CameraExtrinsics&, const CameraIntrinsics&, uint32_t width,
+                          uint32_t height, Vec3 rig_point, float* out_u, float* out_v);
 
 bool set_bowl_config(VisualRenderer*, const BowlConfig&);
 

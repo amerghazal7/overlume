@@ -24,7 +24,7 @@ What this script does, precisely:
      token is set; otherwise one WARN, zero footprints, no hard failure
      (spec Sec.9's "missing data renders nothing").
   2. Project every footprint vertex from WGS84 into the map frame using
-     Task 1's own WgsToMap equirectangular math (`geo_anchor.cpp`), a second,
+     the library's overlume::wgs_to_map equirectangular math (`src/geo_anchor.cpp`), a second,
      independent Python implementation pinned against the C++ one via a
      committed fixture (`tests/fixtures/geo_anchor_cpp_pin_0.json`) -- see
      `wgs_to_map()`'s own comment.
@@ -91,9 +91,9 @@ def local_enu_to_wgs(anchor: GeoAnchor, east: float, north: float) -> Tuple[floa
 
 def wgs_to_map(anchor: GeoAnchor, lat_deg: float, lon_deg: float, alt_m: float = 0.0) -> Tuple[float, float, float]:
     """Full WGS84 -> map-frame conversion (ENU + heading rotation). Pinned
-    against the C++ WgsToMap's own output for the same anchor and 4 probe
-    offsets the pin fixture records (node-side wiring lives in the downstream
-    integration repository) -- see tests/fixtures/geo_anchor_cpp_pin_0.json
+    against the library's C++ overlume::wgs_to_map (src/geo_anchor.cpp) for
+    the anchor and probes the pin fixture records -- see
+    tests/fixtures/geo_anchor_cpp_pin_0.json
     and _selfcheck_cross_language_pin()."""
     east, north = wgs_to_local_enu(anchor, lat_deg, lon_deg)
     h = anchor.heading_rad

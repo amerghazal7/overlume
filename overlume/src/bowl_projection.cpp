@@ -87,3 +87,13 @@ float CameraAlignment(const overlume::CameraExtrinsics& ext, overlume::Vec3 rig_
 }
 
 }
+
+namespace overlume {
+
+bool project_to_camera_uv(const CameraExtrinsics& ext, const CameraIntrinsics& in, uint32_t width,
+                          uint32_t height, Vec3 rig_point, float* out_u, float* out_v) {
+    if (!out_u || !out_v) return false;
+    return bowl::ProjectToCameraUv(ext, in, width, height, rig_point, out_u, out_v);
+}
+
+}
