@@ -14,6 +14,7 @@
 #include <utils/EntityManager.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -21,6 +22,12 @@
 #include <vector>
 
 namespace overlume {
+
+namespace {
+// The exposure term the bowl and the hybrid splats default to (BowlConfig::exposure_compensation):
+// it carries an sRGB colour through the camera exposure and the ACES tone mapper close to itself.
+constexpr float kExposureCompensation = 1.56f;
+}
 
 filament::VertexBuffer* make_point_vertex_buffer(filament::Engine& engine,
                                                  std::vector<PointVertex> verts) {
@@ -82,8 +89,13 @@ uint32_t resolve_rgba(const VisualRenderer& r, uint32_t packed) {
     const uint32_t a = (packed >> 24) & 0xFFu;
     if (a != 0) return packed;
     const detail::Float3& tint = r.active_theme.palette.object_tints.unknown;
+    // The theme tint is linear light; the material decodes sRGB bytes and applies
+    // kExposureCompensation, so encode the inverse of both and the tint draws as it always has.
     const auto to_byte = [](float c) {
-        return static_cast<uint32_t>(std::clamp(c, 0.0f, 1.0f) * 255.0f + 0.5f);
+        const float lin = std::clamp(c / kExposureCompensation, 0.0f, 1.0f);
+        const float enc =
+            lin <= 0.0031308f ? lin * 12.92f : 1.055f * std::pow(lin, 1.0f / 2.4f) - 0.055f;
+        return static_cast<uint32_t>(enc * 255.0f + 0.5f);
     };
     return to_byte(tint.r) | (to_byte(tint.g) << 8) | (to_byte(tint.b) << 16) | (255u << 24);
 }
@@ -149,6 +161,7 @@ void update_point_clouds(VisualRenderer& r, const SceneGraph& s) {
                                     kStaleFadeTimeoutSec)));
     }
     r.pointCloudMaterialInstance->setParameter("alpha", alpha);
+    r.pointCloudMaterialInstance->setParameter("exposureCompensation", kExposureCompensation);
     r.pointCloudMaterialInstance->setParameter("pointSizePx",
                                                r.active_theme.point_cloud.point_size_px);
     r.pointCloudAlpha = alpha;

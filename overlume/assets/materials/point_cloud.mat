@@ -6,7 +6,8 @@ material {
     shadingModel : unlit,
     parameters : [
         { type : float, name : alpha },
-        { type : float, name : pointSizePx }
+        { type : float, name : pointSizePx },
+        { type : float, name : exposureCompensation }
     ],
     requires : [ color ],
     blending : fade
@@ -19,7 +20,13 @@ vertex {
 fragment {
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
-        material.baseColor.rgb = getColor().rgb;
+        // Normalized UBYTE4 sRGB bytes, not decoded by the vertex fetch. Left undecoded they are
+        // read as linear light, which lifts every mid-tone and washes the colour out. Decode,
+        // then apply the exposure term the bowl and the hybrid splats use (hybrid_splat.mat) so
+        // a point comes out of the tone mapper close to the colour it was given.
+        vec3 c = getColor().rgb;
+        vec3 lin = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+        material.baseColor.rgb = lin * materialParams.exposureCompensation;
         material.baseColor.a = materialParams.alpha;
     }
 }

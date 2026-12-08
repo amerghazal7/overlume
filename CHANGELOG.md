@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Three free functions in `<overlume/scene.h>` that need no renderer (`kSceneVersion` unchanged), so integrations stop carrying their own copies: `wgs_to_map` and `map_to_wgs` convert between WGS84 and the map frame under a `GeoAnchor` (the equirectangular frame the baked environment is built in; the pin fixture `tests/fixtures/geo_anchor_cpp_pin_0.json` now cites the library as its source of truth), and `project_to_camera_uv` is the bowl's own camera projection for a rig-frame point.
 
+### Fixed
+
+- Point clouds draw close to the sRGB colour each point is given. The point material read the
+  colour bytes as linear light, which lifted every mid-tone and washed the cloud out; it now
+  decodes them and applies the exposure term the bowl and the hybrid splats use. Clouds that rely
+  on the theme tint (alpha 0) draw as before.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added
